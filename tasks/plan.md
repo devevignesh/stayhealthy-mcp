@@ -133,6 +133,7 @@ A runnable, tested TypeScript package.
   - `cli sync --days 30` stores steps from `google-wearables` and prints 30 dated entries, each with a status. Running it again creates no duplicates.
   - Unset and missing values become `not_worn` or `not_synced`, based on the last device sync. An explicit zero stays `recorded`.
   - Tests cover midnight, daylight-saving changes, multiple devices and an unknown sync time.
+  - The phone's own `MobileTrack` entry is ignored when finding the last wearable sync. Google also reports it as type `TRACKER` (seen on the real account), so type alone is not enough.
 - **Verify:** `npm test -- src/health-connector/daily`, then compare yesterday's total with the Google Health app
 - **Depends on:** T5
 - **Files:** `src/health-connector/api/steps.ts`, `daily/day-status.ts`, `daily/day-status.test.ts`, `daily/sync.ts`, `src/cli/sync.ts` (plus schema and migration)
