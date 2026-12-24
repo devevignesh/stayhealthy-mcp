@@ -19,7 +19,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 ## Phase 3: Activity
 
 - [x] T7: Sync daily steps
-- [ ] T8: Cached reads
+- [x] T8: Cached reads
 - [ ] T9: Add active minutes
 - [ ] T10: `get_activity_summary`
 - [ ] **Checkpoint C: real activity data**

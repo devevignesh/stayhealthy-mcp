@@ -1,4 +1,4 @@
-import { and, asc, between, eq, sql } from "drizzle-orm";
+import { and, asc, between, eq, max, sql } from "drizzle-orm";
 import type { AppDatabase } from "../../db/connection.js";
 import { dailyData } from "../../db/schema.js";
 import type { DateRange } from "../../shared/dates.js";
@@ -57,4 +57,16 @@ export function loadDays<V>(
       value: value === null ? null : metric.valueSchema.parse(value),
       complete,
     }));
+}
+
+export function lastFetchedAt<V>(
+  db: AppDatabase,
+  metric: DailyMetric<V>,
+): string | null {
+  const row = db
+    .select({ at: max(dailyData.fetchedAt) })
+    .from(dailyData)
+    .where(eq(dailyData.metric, metric.name))
+    .get();
+  return row?.at ?? null;
 }

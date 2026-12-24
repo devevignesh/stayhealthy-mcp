@@ -24,5 +24,6 @@ export {
   GOOGLE_DISCLOSURE,
 } from "./consent.js";
 export type { DailySteps } from "./daily/metrics.js";
+export type { DailySeries } from "./daily/read.js";
 export { type Explanation, explainHealthError } from "./errors.js";
 export { openHealthConnector } from "./system.js";

@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
-import { err, ok } from "../shared/result.js";
+import type { DailySteps, HealthError } from "../health-connector/index.js";
+import { err, ok, type Result } from "../shared/result.js";
 import type { CliIo } from "./io.js";
-import { runSync, type SyncDeps } from "./sync.js";
+import { runSync } from "./sync.js";
 
 async function sync(
   args: string[],
-  steps: Awaited<ReturnType<SyncDeps["sync"]>>["steps"] = ok([]),
+  days: Result<DailySteps[], HealthError> = ok([]),
 ) {
   const out: string[] = [];
   const errors: string[] = [];
@@ -17,9 +18,13 @@ async function sync(
     ask: async () => "",
   };
   const code = await runSync(args, io, {
-    async sync(days) {
-      requested.push(days);
-      return { steps };
+    async sync(count) {
+      requested.push(count);
+      return {
+        steps: days.ok
+          ? ok({ days: days.value, asOf: "2026-12-24T12:00:00Z", stale: false })
+          : days,
+      };
     },
   });
   return { code, out: out.join("\n"), err: errors.join("\n"), requested };

@@ -26,7 +26,7 @@ export async function runSync(
     io.err(`Steps: ${message}\n${nextStep}`);
     return 1;
   }
-  for (const day of steps.value) io.out(`${day.date}  ${describe(day)}`);
+  for (const day of steps.value.days) io.out(`${day.date}  ${describe(day)}`);
   return 0;
 }
 
