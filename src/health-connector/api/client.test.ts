@@ -36,7 +36,8 @@ function setup(
   };
   const client = createHealthClient({
     store: {
-      load: async () => (options.connected === false ? null : connection),
+      load: async () =>
+        options.connected === false ? null : { ...connection },
     },
     fetch: async (input, init) => {
       const url = String(input instanceof Request ? input.url : input);
@@ -74,14 +75,27 @@ function setup(
 }
 
 describe("health client", () => {
-  it("drops a reply that arrives after the user disconnected", async () => {
+  it.each([
+    ["a reply", json({ value: 1 })],
+    ["a network failure", new Error("timed out")],
+  ])("reports %s after a disconnect as not connected", async (_, reply) => {
     const options = {
       connected: true,
       onRequest: () => {
         options.connected = false;
       },
     };
-    const { client } = setup([json({ value: 1 })], options);
+    const { client } = setup([reply], options);
+
+    expect(await client.request(REQUEST)).toEqual(err("not_connected"));
+  });
+
+  it("drops a reply for an account that was replaced meanwhile", async () => {
+    const options: Parameters<typeof setup>[1] = {};
+    const { client, connection } = setup([json({ value: 1 })], options);
+    options.onRequest = () => {
+      connection.grant = { ...connection.grant, refreshToken: "other" };
+    };
 
     expect(await client.request(REQUEST)).toEqual(err("not_connected"));
   });

@@ -81,6 +81,7 @@ describe("disconnectGoogle", () => {
   it("removes the sign-in and health data without contacting Google", async () => {
     expect(await disconnect(false)).toEqual({
       wasConnected: true,
+      dataDeleted: true,
       revocation: "not_requested",
     });
     expect(hasEntry).toBe(false);
@@ -99,6 +100,7 @@ describe("disconnectGoogle", () => {
   it("revokes with the token in the body, not the URL", async () => {
     expect(await disconnect(true)).toEqual({
       wasConnected: true,
+      dataDeleted: true,
       revocation: "done",
     });
     expect(requests).toEqual([
@@ -116,9 +118,25 @@ describe("disconnectGoogle", () => {
     reply = failing;
     expect(await disconnect(true)).toEqual({
       wasConnected: true,
+      dataDeleted: true,
       revocation: "failed",
     });
     expect(hasEntry).toBe(false);
+  });
+
+  it("says so, and still revokes, when another program blocks deletion", async () => {
+    db.$client.pragma("busy_timeout = 10");
+    const other = openDatabase(directory);
+    other.$client.exec("BEGIN");
+    other.select().from(dailyData).all();
+
+    expect(await disconnect(true)).toEqual({
+      wasConnected: true,
+      dataDeleted: false,
+      revocation: "done",
+    });
+    other.$client.close();
+    expect(await disconnect(false)).toMatchObject({ dataDeleted: true });
   });
 
   it("clears leftovers when not connected, and cannot revoke", async () => {
@@ -126,6 +144,7 @@ describe("disconnectGoogle", () => {
     hasEntry = false;
     expect(await disconnect(true)).toEqual({
       wasConnected: false,
+      dataDeleted: true,
       revocation: "failed",
     });
     expect(requests).toEqual([]);

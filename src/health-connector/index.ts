@@ -10,7 +10,6 @@ export {
 } from "./auth/oauth.js";
 export {
   createTokenStore,
-  keychain,
   type TokenStore,
 } from "./auth/token-store.js";
 export type {

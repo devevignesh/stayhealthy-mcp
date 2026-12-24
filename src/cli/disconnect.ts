@@ -25,10 +25,21 @@ export async function runDisconnect(
   }
   if (revoke && !(await confirmRevoke(io))) return 1;
 
-  const { wasConnected, revocation } = await disconnect({ revoke });
+  const { wasConnected, dataDeleted, revocation } = await disconnect({
+    revoke,
+  });
   if (!wasConnected) io.out("StayHealthy was not connected to Google Health.");
+  if (dataDeleted) {
+    io.out(
+      "The Google sign-in and all synced health data are deleted from this Mac.",
+    );
+  } else {
+    io.err(
+      "The Google sign-in is deleted, but another program is using the health data. Quit Claude and any database viewer, then run this command again.",
+    );
+  }
   io.out(
-    "The Google sign-in, its OAuth client and all synced health data are deleted from this Mac.\nTo sign in again, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET first.",
+    "The OAuth client was stored with the sign-in. To sign in again, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET first.",
   );
   if (revocation === "done") io.out("Google access is revoked.");
   if (revocation === "not_requested") {
@@ -42,7 +53,7 @@ export async function runDisconnect(
     );
     return 1;
   }
-  return 0;
+  return dataDeleted ? 0 : 1;
 }
 
 async function confirmRevoke(io: CliIo): Promise<boolean> {

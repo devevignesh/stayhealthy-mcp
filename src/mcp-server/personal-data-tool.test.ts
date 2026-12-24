@@ -126,6 +126,19 @@ describe.each(PERSONAL_DATA_TOOLS)("%s consent", (name) => {
   });
 });
 
+it("returns nothing if access is revoked while a tool is running", async () => {
+  consent.grantAi();
+  const reply = healthReply;
+  healthReply = () => {
+    consent.revokeAi();
+    return reply();
+  };
+  const result = await client.callTool({ name: "get_device_status" });
+
+  expect(result.structuredContent).toMatchObject({ code: "consent_required" });
+  expect(JSON.stringify(result)).not.toContain("Fitbit Air");
+});
+
 describe("get_device_status", () => {
   beforeEach(() => consent.grantAi());
 

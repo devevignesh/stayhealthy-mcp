@@ -1,6 +1,15 @@
-import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
@@ -10,6 +19,10 @@ import * as schema from "./schema.js";
 
 export type AppDatabase = ReturnType<typeof openDatabase>;
 
+const DATABASE_FILE = "stayhealthy.db";
+const OWN_FILES = ["", "-wal", "-shm", "-journal"].map(
+  (suffix) => DATABASE_FILE + suffix,
+);
 const BUSY_TIMEOUT_MS = 5000;
 
 const migrationsFolder = join(PROJECT_ROOT, "src/db/migrations");
@@ -20,7 +33,7 @@ export function dataDirectory(env: NodeJS.ProcessEnv): string {
   if (!isAbsolute(override)) {
     throw new SetupError("STAYHEALTHY_HOME must be an absolute path.");
   }
-  return override;
+  return resolve(override);
 }
 
 /** Opens the database, creating and migrating it if needed. */
@@ -31,11 +44,23 @@ export function openDatabase(directory: string) {
       `Other users can access ${directory}. Make it private with chmod 700, or choose another folder.`,
     );
   }
-  const file = join(directory, "stayhealthy.db");
+  const file = join(directory, DATABASE_FILE);
   // SQLite would create it readable by others. Its WAL files copy this mode.
   closeSync(openSync(file, "a", 0o600));
 
   const client = new Database(file, { timeout: BUSY_TIMEOUT_MS });
+  try {
+    return migrated(client);
+  } catch (error) {
+    client.close();
+    if (!isDamaged(error)) throw error;
+    throw new SetupError(
+      `The database in ${directory} is damaged. To start over, run: npm run cli -- data delete-all`,
+    );
+  }
+}
+
+function migrated(client: Database.Database) {
   client.pragma("journal_mode = WAL");
   const db = drizzle(client, { schema });
   try {
@@ -45,4 +70,75 @@ export function openDatabase(directory: string) {
     migrate(db, { migrationsFolder });
   }
   return db;
+}
+
+const isDamaged = (error: unknown) =>
+  error instanceof Database.SqliteError &&
+  /^SQLITE_(CORRUPT|NOTADB)/.test(error.code);
+
+/**
+ * Lists StayHealthy's files. Throws if the folder is a link or holds anything
+ * else, because StayHealthy may not have created it.
+ */
+export function listDataFiles(directory: string): string[] {
+  const found = lstatSync(directory, { throwIfNoEntry: false });
+  if (!found) return [];
+  if (!found.isDirectory()) {
+    throw new SetupError(
+      `${directory} is not a folder StayHealthy created. Nothing was deleted.`,
+    );
+  }
+  const entries = readdirSync(directory, { withFileTypes: true });
+  const other = entries.filter(
+    (entry) => !entry.isFile() || !OWN_FILES.includes(entry.name),
+  );
+  if (other.length > 0) {
+    throw new SetupError(
+      `${directory} also contains ${other.map((entry) => entry.name).join(", ")}, which StayHealthy did not create. Move that out, then try again. Nothing was deleted.`,
+    );
+  }
+  return entries.map((entry) => entry.name);
+}
+
+/** Deletes StayHealthy's own files, then the folder. Never recursive. */
+export function deleteDataDirectory(directory: string): void {
+  const files = listDataFiles(directory);
+  if (files.length === 0) return;
+  if (files.includes(DATABASE_FILE)) {
+    emptyDatabase(join(directory, DATABASE_FILE));
+  }
+  // A server that stops now can delete its own extra files first.
+  for (const file of files) rmSync(join(directory, file), { force: true });
+  try {
+    rmdirSync(directory);
+  } catch {
+    throw new SetupError(
+      `The health data is deleted, but ${directory} could not be removed. Quit Claude, then run this command again.`,
+    );
+  }
+}
+
+/** A running server keeps a deleted file open, so its rows must go first. */
+function emptyDatabase(file: string): void {
+  let client: Database.Database | undefined;
+  try {
+    client = new Database(file, { timeout: BUSY_TIMEOUT_MS });
+    client.pragma("foreign_keys = OFF");
+    const tables = client
+      .prepare<[], { name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%'",
+      )
+      .all();
+    const statements = tables.map(({ name }) => `DELETE FROM "${name}";`);
+    client.exec(`BEGIN IMMEDIATE; ${statements.join(" ")} COMMIT;`);
+  } catch (error) {
+    // A damaged database cannot be emptied, but must still be deleted.
+    if (!isDamaged(error)) {
+      throw new SetupError(
+        "Another program is using the health data. Quit Claude and any database viewer, then run this command again.",
+      );
+    }
+  } finally {
+    client?.close();
+  }
 }

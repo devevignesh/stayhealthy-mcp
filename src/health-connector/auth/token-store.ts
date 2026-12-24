@@ -1,14 +1,6 @@
-import { AsyncEntry } from "@napi-rs/keyring";
 import { z } from "zod";
-import { SetupError } from "../../shared/setup-error.js";
+import { type SecretStore, usingKeychain } from "../../shared/secrets.js";
 import type { GoogleClient, GoogleGrant } from "./oauth.js";
-
-export interface SecretStore {
-  get(name: string): Promise<string | null>;
-  set(name: string, value: string): Promise<void>;
-  /** Returns false if there was nothing to delete. */
-  delete(name: string): Promise<boolean>;
-}
 
 /** A grant only works with the client that obtained it, so they stay together. */
 export interface GoogleConnection {
@@ -25,7 +17,6 @@ export interface TokenStore {
   remove(): Promise<boolean>;
 }
 
-const KEYCHAIN_SERVICE = "stayhealthy";
 const CONNECTION_NAME = "google";
 
 const clientSchema = z.object({
@@ -41,28 +32,10 @@ const connectionSchema = z.object({
   }),
 });
 
-export const keychain: SecretStore = {
-  get: (name) => new AsyncEntry(KEYCHAIN_SERVICE, name).getPassword(),
-  set: (name, value) =>
-    new AsyncEntry(KEYCHAIN_SERVICE, name).setPassword(value),
-  delete: (name) => new AsyncEntry(KEYCHAIN_SERVICE, name).deleteCredential(),
-};
-
 export function createTokenStore(
   secrets: SecretStore,
   env: NodeJS.ProcessEnv,
 ): TokenStore {
-  async function usingKeychain<T>(operation: () => Promise<T>): Promise<T> {
-    try {
-      return await operation();
-    } catch {
-      // The original error is dropped in case it holds the stored value.
-      throw new SetupError(
-        "The macOS Keychain could not be used. Unlock it, allow access, then try again.",
-      );
-    }
-  }
-
   async function load(): Promise<GoogleConnection | null> {
     const raw = await usingKeychain(() => secrets.get(CONNECTION_NAME));
     if (raw === null) return null;

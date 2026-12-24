@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { SecretStore } from "../../shared/secrets.js";
 import { SetupError } from "../../shared/setup-error.js";
-import { createTokenStore, type SecretStore } from "./token-store.js";
+import { createTokenStore } from "./token-store.js";
 
 function memorySecrets(): SecretStore & { values: Map<string, string> } {
   const values = new Map<string, string>();

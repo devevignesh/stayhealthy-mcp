@@ -8,12 +8,12 @@ import {
   GOOGLE_SCOPES,
   type GoogleClient,
   type GoogleGrant,
-  keychain,
   type SignInError,
   signInToGoogle,
   type TokenStore,
 } from "../health-connector/index.js";
 import type { Result } from "../shared/result.js";
+import { keychain } from "../shared/secrets.js";
 import type { CliIo } from "./io.js";
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60_000;

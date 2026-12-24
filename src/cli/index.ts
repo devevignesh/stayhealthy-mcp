@@ -7,12 +7,13 @@ import {
   createConsentLog,
   createTokenStore,
   disconnectGoogle,
-  keychain,
   openHealthConnector,
 } from "../health-connector/index.js";
+import { keychain } from "../shared/secrets.js";
 import { SetupError } from "../shared/setup-error.js";
 import { runAuth } from "./auth.js";
 import { runConsent } from "./consent.js";
+import { runData } from "./data.js";
 import { runDevices } from "./devices.js";
 import { runDisconnect } from "./disconnect.js";
 import { askOn, type CliIo } from "./io.js";
@@ -27,6 +28,7 @@ Commands:
   devices                          List paired devices and their last sync
   sync [--days 30]                 Fetch your daily data from Google Health
   disconnect google [--revoke]     Remove the sign-in and synced health data
+  data delete-all                  Delete everything StayHealthy stored on this Mac
   mcp config                       Print the Claude Desktop configuration
 
 Options:
@@ -79,6 +81,12 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
     return withDatabase((db) =>
       runSync(args, io, openHealthConnector(db, process.env)),
     );
+  }
+  if (command === "data") {
+    return runData(args, io, {
+      directory: dataDirectory(process.env),
+      secrets: keychain,
+    });
   }
   if (command === "disconnect") {
     return withDatabase((db) => {

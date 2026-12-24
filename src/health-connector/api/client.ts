@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { z } from "zod";
 import { err, ok, type Result } from "../../shared/result.js";
 import { type GOOGLE_SCOPES, refreshAccessToken } from "../auth/oauth.js";
-import type { TokenStore } from "../auth/token-store.js";
+import type { GoogleConnection, TokenStore } from "../auth/token-store.js";
 
 export type HealthError =
   | "not_connected"
@@ -54,14 +54,10 @@ export function createHealthClient(deps: HealthClientDeps): HealthClient {
     | { refreshToken: string; accessToken: string; reuseUntil: number }
     | undefined;
 
-  async function accessToken(
-    scope: string,
-  ): Promise<Result<string, HealthError>> {
-    // Read every time, so a new sign-in or disconnect applies at once.
-    const connection = await deps.store.load();
-    if (connection === null) return err("not_connected");
-    const { client, grant } = connection;
-    if (!grant.scopes.includes(scope)) return err("scope_missing");
+  async function accessToken({
+    client,
+    grant,
+  }: GoogleConnection): Promise<Result<string, HealthError>> {
     if (
       cached?.refreshToken === grant.refreshToken &&
       deps.now().getTime() < cached.reuseUntil
@@ -111,29 +107,45 @@ export function createHealthClient(deps: HealthClientDeps): HealthClient {
     }
   }
 
+  async function requestAs<T>(
+    connection: GoogleConnection,
+    { path, query, body: requestBody, schema }: HealthRequest<T>,
+  ): Promise<Result<T, HealthError>> {
+    const token = await accessToken(connection);
+    if (!token.ok) return token;
+
+    const url = new URL(path, BASE_URL);
+    url.search = new URLSearchParams(query).toString();
+    let status: number;
+    let body: string;
+    try {
+      const response = await send(url, token.value, requestBody);
+      status = response.status;
+      body = await response.text();
+    } catch {
+      return err("unavailable");
+    }
+    if (status === 401) cached = undefined;
+    if (status < 200 || status > 299) return err(failure(status, body));
+
+    const parsed = schema.safeParse(parseJson(body));
+    return parsed.success ? ok(parsed.data) : err("invalid_response");
+  }
+
   return {
-    async request({ path, query, body: requestBody, scope, schema }) {
-      const token = await accessToken(scope);
-      if (!token.ok) return token;
+    async request(request) {
+      // Read every time, so a new sign-in or disconnect applies at once.
+      const connection = await deps.store.load();
+      if (connection === null) return err("not_connected");
+      const { scopes, refreshToken } = connection.grant;
+      if (!scopes.includes(request.scope)) return err("scope_missing");
 
-      const url = new URL(path, BASE_URL);
-      url.search = new URLSearchParams(query).toString();
-      let status: number;
-      let body: string;
-      try {
-        const response = await send(url, token.value, requestBody);
-        status = response.status;
-        body = await response.text();
-      } catch {
-        return err("unavailable");
-      }
-      // Otherwise a sync that is running could store data after a disconnect.
-      if ((await deps.store.load()) === null) return err("not_connected");
-      if (status === 401) cached = undefined;
-      if (status < 200 || status > 299) return err(failure(status, body));
-
-      const parsed = schema.safeParse(parseJson(body));
-      return parsed.success ? ok(parsed.data) : err("invalid_response");
+      const result = await requestAs(connection, request);
+      // Otherwise a running sync could store or return data after a disconnect.
+      const current = await deps.store.load();
+      return current?.grant.refreshToken === refreshToken
+        ? result
+        : err("not_connected");
     },
   };
 }

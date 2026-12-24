@@ -71,9 +71,19 @@ export function lastFetchedAt<V>(
   return row?.at ?? null;
 }
 
-/** Also clears the values from SQLite's free pages and write-ahead log. */
-export function deleteAllDays(db: AppDatabase): void {
-  db.delete(dailyData).run();
-  db.$client.exec("VACUUM");
-  db.$client.pragma("wal_checkpoint(TRUNCATE)");
+/**
+ * Also clears the values from SQLite's free pages and write-ahead log. Returns
+ * false if another program using the database prevented any of this.
+ */
+export function deleteAllDays(db: AppDatabase): boolean {
+  try {
+    db.delete(dailyData).run();
+    db.$client.exec("VACUUM");
+    const blocked = db.$client.pragma("wal_checkpoint(TRUNCATE)", {
+      simple: true,
+    });
+    return blocked === 0;
+  } catch {
+    return false;
+  }
 }

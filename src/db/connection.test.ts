@@ -5,6 +5,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,11 +75,23 @@ describe("openDatabase", () => {
   });
 });
 
+it("explains how to start over when the database is damaged", () => {
+  openDatabase(root).$client.close();
+  writeFileSync(join(root, "stayhealthy.db"), "not a database".repeat(99));
+
+  expect(() => openDatabase(root)).toThrow(SetupError);
+  expect(() => openDatabase(root)).toThrow(/data delete-all/);
+});
+
 describe("dataDirectory", () => {
   it("defaults to the home directory and can be overridden", () => {
     expect(dataDirectory({})).toMatch(/\/\.stayhealthy$/);
     expect(dataDirectory({ STAYHEALTHY_HOME: "/x/y" })).toBe("/x/y");
     expect(dataDirectory({ STAYHEALTHY_HOME: "" })).toMatch(/\.stayhealthy$/);
+  });
+
+  it("drops a trailing slash, which would hide that it is a link", () => {
+    expect(dataDirectory({ STAYHEALTHY_HOME: "/x/y/" })).toBe("/x/y");
   });
 
   it("rejects a relative override", () => {

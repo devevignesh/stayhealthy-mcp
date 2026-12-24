@@ -26,7 +26,11 @@ async function run(
     async ({ revoke }) => {
       calls.push(revoke);
       return (
-        options.result ?? { wasConnected: true, revocation: "not_requested" }
+        options.result ?? {
+          wasConnected: true,
+          dataDeleted: true,
+          revocation: "not_requested",
+        }
       );
     },
   );
@@ -44,7 +48,11 @@ describe("disconnect google", () => {
 
   it("succeeds when already disconnected", async () => {
     const { code, out } = await run(["google"], {
-      result: { wasConnected: false, revocation: "not_requested" },
+      result: {
+        wasConnected: false,
+        dataDeleted: true,
+        revocation: "not_requested",
+      },
     });
     expect(code).toBe(0);
     expect(out).toContain("was not connected");
@@ -53,7 +61,7 @@ describe("disconnect google", () => {
   it("warns about other apps before revoking", async () => {
     const { code, calls, out } = await run(["google", "--revoke"], {
       answer: "yes",
-      result: { wasConnected: true, revocation: "done" },
+      result: { wasConnected: true, dataDeleted: true, revocation: "done" },
     });
     expect(code).toBe(0);
     expect(calls).toEqual([true]);
@@ -74,11 +82,24 @@ describe("disconnect google", () => {
   it("fails with the link when Google did not revoke", async () => {
     const { code, out, err } = await run(["google", "--revoke"], {
       answer: "yes",
-      result: { wasConnected: true, revocation: "failed" },
+      result: { wasConnected: true, dataDeleted: true, revocation: "failed" },
     });
     expect(code).toBe(1);
     expect(out).toMatch(/deleted from this Mac/);
     expect(err).toContain(LINK);
+  });
+
+  it("fails and explains when health data could not be deleted", async () => {
+    const { code, out, err } = await run(["google"], {
+      result: {
+        wasConnected: true,
+        dataDeleted: false,
+        revocation: "not_requested",
+      },
+    });
+    expect(code).toBe(1);
+    expect(out).not.toMatch(/deleted from this Mac/);
+    expect(err).toMatch(/run this command again/);
   });
 
   it.each([[[]], [["x"]], [["google", "--x"]], [["google", "--revoke", "x"]]])(
