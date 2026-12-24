@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { AdviceBase } from "../../advice-kb/index.js";
 import { type AppDatabase, openDatabase } from "../../db/connection.js";
 import type { HealthClient } from "../../health-connector/api/client.js";
 import { createHealthConnector } from "../../health-connector/connector.js";
@@ -70,7 +71,12 @@ beforeEach(async () => {
     db,
     now: () => now,
   });
-  const server = createServer({ connector, log: () => {}, now: () => now });
+  const server = createServer({
+    connector,
+    advice: {} as AdviceBase,
+    log: () => {},
+    now: () => now,
+  });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);

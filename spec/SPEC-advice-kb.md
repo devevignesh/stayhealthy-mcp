@@ -25,7 +25,7 @@ StayHealthy does not summarize, rewrite or rate advice, and it makes no LLM call
 | Command (after `npm run cli --`) | Effect |
 |---|---|
 | `source add file <path> [--name] [--author] [--url]` | Import a `.md`, `.txt` or `.json` file |
-| `source list` | Name, type, author, item count, last sync, enabled, AI access |
+| `source list` | Name, type, author, item count, topics, last sync, enabled, AI access |
 | `source sync [name]` | Re-read one source, or all enabled ones |
 | `source disable <name>`, `source enable <name>` | Leave out of search, or bring back. Nothing is deleted. |
 | `source remove <name>` | Delete the source and all its text, after typed confirmation |
@@ -126,7 +126,6 @@ New tables only. Existing tables do not change.
 type Audience = "cli" | "ai";
 
 listSources(audience: Audience): SourceSummary[]
-listTopics(audience: Audience): TopicSummary[]
 searchAdvice(query: AdviceQuery, audience: Audience): AdviceResults
 getAdvice(adviceId: string, audience: Audience): AdviceItem | null
 

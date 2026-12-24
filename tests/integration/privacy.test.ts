@@ -4,6 +4,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { openAdviceBase } from "../../src/advice-kb/index.js";
 import { run } from "../../src/cli/index.js";
 import { openDatabase } from "../../src/db/connection.js";
 import {
@@ -24,6 +26,7 @@ import { localDate } from "../../src/shared/dates.js";
 const TOKENS = /marker-(id|secret|code|access|refresh)/;
 const STEPS = 48151;
 const MINUTES = 1337;
+const ADVICE = /marker-(name|author|title|text|query)/;
 const HEALTH_VALUES = new RegExp(`${STEPS}|${MINUTES}|marker-body`);
 
 const fakes = vi.hoisted(() => {
@@ -66,7 +69,7 @@ let logs: string[];
 /** Everything the CLI printed as a normal answer. */
 let output: string[];
 
-beforeEach(() => {
+beforeEach(async () => {
   home = join(mkdtempSync(join(tmpdir(), "stayhealthy-privacy-")), "data");
   failWith = null;
   logs = [];
@@ -92,6 +95,19 @@ beforeEach(() => {
     logs.push(String(chunk));
     return true;
   });
+
+  const file = join(home, "..", "advice.json");
+  const item = {
+    id: "1",
+    title: "marker-title",
+    documents: ["Walk daily. marker-text marker-query"],
+  };
+  writeFileSync(
+    file,
+    JSON.stringify({ format: "stayhealthy-advice", version: 1, items: [item] }),
+  );
+  const names = "--name marker-name --author marker-author";
+  expect(await cli(`source add file ${file} ${names}`)).toBe(0);
 });
 
 afterEach(() => {
@@ -190,6 +206,7 @@ async function callEveryTool() {
   const db = openDatabase(home);
   const server = createServer({
     connector: openHealthConnector(db, process.env),
+    advice: openAdviceBase(db, () => new Date()),
     log: logToStderr,
     now: () => new Date(),
   });
@@ -198,8 +215,14 @@ async function callEveryTool() {
   await Promise.all([server.connect(a), client.connect(b)]);
   const { tools } = await client.listTools();
   const results = [];
+  const inputs: Record<string, Record<string, unknown>> = {
+    search_health_advice: { text: "marker-query" },
+    get_advice: { advice_id: "1" },
+  };
   for (const { name } of tools) {
-    results.push(await client.callTool({ name, arguments: {} }));
+    results.push(
+      await client.callTool({ name, arguments: inputs[name] ?? {} }),
+    );
   }
   await client.close();
   db.$client.close();
@@ -209,6 +232,7 @@ async function callEveryTool() {
 function expectNothingLeaked() {
   expect(logs.join("\n")).not.toMatch(TOKENS);
   expect(logs.join("\n")).not.toMatch(HEALTH_VALUES);
+  expect(logs.join("\n")).not.toMatch(ADVICE);
   // The sign-in URL has to contain the client ID, which is not a secret.
   const answers = output.join("\n").replace(/client_id=marker-id/g, "");
   expect(answers).not.toMatch(TOKENS);
@@ -226,6 +250,7 @@ it("keeps tokens and health values out of logs in normal use", async () => {
   // Otherwise this test would pass without any data to leak.
   expect(output.join("\n")).toContain(String(STEPS));
   expect(JSON.stringify(results)).toContain(String(MINUTES));
+  expect(JSON.stringify(results)).toContain("marker-text");
   expect(results.filter((result) => result.isError)).toEqual([]);
   expect(logs.join("\n")).toContain("get_sleep_summary");
   expect(JSON.stringify(results)).not.toMatch(TOKENS);
@@ -293,5 +318,17 @@ it("keeps them out of errors when data cannot be saved", async () => {
 
   expect(JSON.stringify(results)).toContain("internal_error");
   expect(JSON.stringify(results)).not.toMatch(HEALTH_VALUES);
+  expectNothingLeaked();
+});
+
+it("keeps advice out of logs when reading it fails", async () => {
+  const database = new Database(join(home, "stayhealthy.db"));
+  database.exec("ALTER TABLE documents RENAME COLUMN text TO broken");
+  database.close();
+
+  const results = await callEveryTool();
+
+  expect(JSON.stringify(results)).toContain("internal_error");
+  expect(JSON.stringify(results)).not.toContain("marker-text");
   expectNothingLeaked();
 });

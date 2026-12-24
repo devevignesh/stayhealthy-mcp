@@ -152,6 +152,7 @@ function describe(source: SourceSummary): string {
     `  Type: ${source.type} (${printableLine(source.location)})`,
     `  Author: ${printableLine(source.author ?? "not given")}`,
     `  Items: ${source.items}`,
+    `  Topics: ${source.topics.join(", ") || "none found"}`,
     ...(source.hidden.length > 0
       ? [`  Hidden items: ${source.hidden.join(", ")}`]
       : []),

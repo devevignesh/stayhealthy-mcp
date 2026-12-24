@@ -1,14 +1,14 @@
-import { and, count, eq, inArray, not, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { AppDatabase } from "../db/connection.js";
 import { documentGroups, documentLabels, sources } from "../db/schema.js";
-import { type Audience, hasAiAccess, isReadable } from "./access.js";
+import { type Audience, isReadable } from "./access.js";
 import {
   findAgeMentions,
   findClinicalTerms,
   TOPICS,
   type Topic,
 } from "./labels.js";
-import { normalizeName } from "./sources.js";
+import { countSources, normalizeName } from "./sources.js";
 import { labelledText, readText, toItemId } from "./store.js";
 
 const DEFAULT_LIMIT = 10;
@@ -95,6 +95,7 @@ export function searchAdvice(
         ${documentGroups.id} desc
       limit ${limit}`,
   );
+  const { enabled, readable } = countSources(db);
   return {
     items: ids.flatMap(({ id }) => {
       const item = readItem(db, eq(documentGroups.id, id), audience);
@@ -105,7 +106,7 @@ export function searchAdvice(
         group by ${sources.id} order by matches desc, source`,
     ),
     unknownSources: unknownSources(db, names ?? [], audience),
-    sourcesWithoutAccess: countWithoutAccess(db),
+    sourcesWithoutAccess: enabled - readable,
   };
 }
 
@@ -196,15 +197,6 @@ function toMatch(text: string): string | null {
     .map((word) => `"${word.replaceAll('"', '""')}"`);
   // An empty phrase matches nothing, as text such as "?!" should.
   return quoted.length > 0 ? quoted.join(" ") : '""';
-}
-
-export function countWithoutAccess(db: AppDatabase): number {
-  const row = db
-    .select({ total: count() })
-    .from(sources)
-    .where(and(eq(sources.enabled, true), not(hasAiAccess)))
-    .get();
-  return row?.total ?? 0;
 }
 
 function unknownSources(

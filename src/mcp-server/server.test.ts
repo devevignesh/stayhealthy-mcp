@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it } from "vitest";
+import type { AdviceBase } from "../advice-kb/index.js";
 import type {
   ConnectionStatus,
   HealthConnector,
@@ -27,6 +28,7 @@ async function connect(status: () => Promise<ConnectionStatus>) {
   } as HealthConnector;
   const server = createServer({
     connector,
+    advice: {} as AdviceBase,
     log: (entry) => logs.push(entry),
     now: () => new Date(),
   });

@@ -4,6 +4,7 @@ import { removeSource, setAiAccess, setEnabled, setHidden } from "./manage.js";
 import { type AdviceQuery, getAdvice, searchAdvice } from "./search.js";
 import {
   addFileSource,
+  countSources,
   describeSource,
   listSources,
   type NewFileSource,
@@ -26,6 +27,7 @@ export function openAdviceBase(db: AppDatabase, now: () => Date) {
   return {
     addFile: (source: NewFileSource) => addFileSource(db, source, now()),
     listSources: (audience: Audience) => listSources(db, audience),
+    countSources: () => countSources(db),
     findSource: (name: string) => describeSource(db, name),
     /** Reads one source again, or every enabled one. */
     sync: (name?: string) => syncSources(db, name, now()),

@@ -17,3 +17,29 @@ export function healthFailure(error: HealthError): ToolFailure {
   const { message, nextStep } = explainHealthError(error);
   return { code: error, message, next_step: nextStep };
 }
+
+export function noReadableSources(someEnabled: boolean): ToolFailure {
+  return {
+    code: "no_readable_sources",
+    message: "There are no advice sources that AI clients can read.",
+    next_step: someEnabled
+      ? `Ask the user to run this in their own terminal if they want to share a source: ${cliCommand("source ai-access <name> on")}. To see the names: ${cliCommand("source list")}`
+      : `Ask the user to add a file they trust in their own terminal: ${cliCommand("source add file <path>")}`,
+  };
+}
+
+export function adviceNotFound(): ToolFailure {
+  return {
+    code: "advice_not_found",
+    message: "No readable advice has this ID.",
+    next_step: "Search again with search_health_advice for current IDs.",
+  };
+}
+
+export function accessChanged(): ToolFailure {
+  return {
+    code: "access_changed",
+    message: "The user changed which sources can be read during this request.",
+    next_step: "Try again.",
+  };
+}

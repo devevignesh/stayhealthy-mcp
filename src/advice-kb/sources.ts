@@ -1,9 +1,10 @@
 import { count, eq } from "drizzle-orm";
 import type { AppDatabase } from "../db/connection.js";
-import { documentGroups, sources } from "../db/schema.js";
+import { documentGroups, documentLabels, sources } from "../db/schema.js";
 import { ok, type Result } from "../shared/result.js";
 import { type Audience, hasAiAccess, isReadable } from "./access.js";
 import { nameFromFile, readAdviceFile } from "./file-import.js";
+import { TOPICS, type Topic } from "./labels.js";
 import {
   type AdviceError,
   adviceError,
@@ -30,6 +31,8 @@ export interface SourceSummary {
   items: number;
   /** The IDs of hidden items. */
   hidden: string[];
+  /** The topics of items that are not hidden. */
+  topics: Topic[];
   syncedAt: string;
   enabled: boolean;
   aiAccess: boolean;
@@ -91,6 +94,15 @@ export function listSources(
     .where(eq(documentGroups.hidden, true))
     .orderBy(documentGroups.id)
     .all();
+  const labels = db
+    .selectDistinct({
+      sourceId: documentGroups.sourceId,
+      topic: documentLabels.topic,
+    })
+    .from(documentLabels)
+    .innerJoin(documentGroups, eq(documentGroups.id, documentLabels.groupId))
+    .where(eq(documentGroups.hidden, false))
+    .all();
   return db
     .select({
       id: sources.id,
@@ -116,7 +128,21 @@ export function listSources(
       hidden: hidden
         .filter(({ sourceId }) => sourceId === id)
         .map((item) => String(item.id)),
+      topics: TOPICS.filter((name) =>
+        labels.some(({ sourceId, topic }) => sourceId === id && topic === name),
+      ),
     }));
+}
+
+/** Counts enabled sources, and those of them AI clients can read. */
+export function countSources(db: AppDatabase): {
+  enabled: number;
+  readable: number;
+} {
+  const total = (audience: Audience) =>
+    db.select({ n: count() }).from(sources).where(isReadable(audience)).get()
+      ?.n ?? 0;
+  return { enabled: total("cli"), readable: total("ai") };
 }
 
 export function findSource(

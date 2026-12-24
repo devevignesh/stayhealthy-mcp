@@ -48,6 +48,7 @@ describe("text files", () => {
         location: path,
         items: 1,
         hidden: [],
+        topics: ["walking", "nutrition"],
         syncedAt: "2026-12-24T10:00:00.000Z",
         enabled: true,
         aiAccess: false,

@@ -1,14 +1,16 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { expect, it } from "vitest";
+import type { AdviceBase } from "../../src/advice-kb/index.js";
 import type { HealthConnector } from "../../src/health-connector/index.js";
 import { createServer } from "../../src/mcp-server/server.js";
 
 // AI clients depend on this. Update the snapshot only for an intended change.
 it("keeps the tools' names, schemas and annotations", async () => {
   const server = createServer({
-    // Listing tools never uses the connector.
+    // Listing tools never uses these.
     connector: {} as HealthConnector,
+    advice: {} as AdviceBase,
     log: () => {},
     now: () => new Date(),
   });
@@ -23,6 +25,9 @@ it("keeps the tools' names, schemas and annotations", async () => {
     "get_device_status",
     "get_activity_summary",
     "get_sleep_summary",
+    "list_advice_sources",
+    "search_health_advice",
+    "get_advice",
   ]);
   expect(tools).toMatchSnapshot();
 });

@@ -33,7 +33,7 @@ Give Claude Desktop, and other local MCP clients, a small set of tools for readi
 
 ### Responses
 
-- Every tool has a Zod input schema and output schema, and returns structured content plus a short text version.
+- Every tool has a Zod input schema and output schema, and returns structured content plus a short text version. Advice tools return the same JSON as text, so clients that read only text still see the origin and the untrusted mark.
 - Health results include the date range, `as_of`, `stale` and completeness.
 - Advice results hold `original_text`, `source`, `author`, `url`, `published_at`, `attribution`, `truncated` and labels. Missing values are `null`.
 - Tool descriptions tell the AI to:
@@ -52,6 +52,7 @@ Give Claude Desktop, and other local MCP clients, a small set of tools for readi
 
 - Expected errors return `isError: true` with a `code`, plain message and `next_step`.
 - With no readable source, advice tools return `no_readable_sources` and the command to add one or turn on AI access.
+- If the user turns off a source during a read, the result is discarded and `access_changed` is returned.
 - `consent_required` is checked before any health data is read, and the response contains no health values.
 - Unexpected errors return `internal_error` with a log reference and no stack trace.
 
