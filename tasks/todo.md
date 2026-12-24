@@ -18,7 +18,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 
 ## Phase 7: Claude
 
-- [ ] **T23** AI access per source
+- [x] **T23** AI access per source
 - [ ] **T24** Advice tools
 - [ ] **T25** Optional tracker status
 - [ ] **T26** Final checks and guide

@@ -3,7 +3,7 @@ import { setUpAdvice } from "../../tests/support/advice.js";
 
 const t = setUpAdvice();
 const texts = (query: Parameters<typeof t.advice.search>[0]) =>
-  t.advice.search(query).items.map((item) => item.text);
+  t.advice.search(query, "cli").items.map((item) => item.text);
 
 describe("search", () => {
   it("finds sources that disagree, each with its own origin", () => {
@@ -17,7 +17,7 @@ describe("search", () => {
     t.save("Coach B", { text: "Walk 12000 steps a day." });
     t.save("Sleep C", { text: "Sleep eight hours." });
 
-    const results = t.advice.search({ text: "walking steps" });
+    const results = t.advice.search({ text: "walking steps" }, "cli");
 
     expect(results.items).toHaveLength(2);
     expect(results.items).toContainEqual({
@@ -44,7 +44,7 @@ describe("search", () => {
   it("uses the source's author and link when an item has none", () => {
     const path = t.file("walk.md", "Walk.");
     t.advice.addFile({ path, author: "A", url: "https://example.com/" });
-    expect(t.advice.search({}).items[0]).toMatchObject({
+    expect(t.advice.search({}, "cli").items[0]).toMatchObject({
       author: "A",
       url: "https://example.com/",
     });
@@ -59,7 +59,7 @@ describe("search", () => {
       { text: "walk walk walk", publishedAt: "2020-01-01" },
     );
     const dates = t.advice
-      .search({ text: "walk" })
+      .search({ text: "walk" }, "cli")
       .items.map((item) => item.publishedAt);
     expect(dates).toEqual([
       "2020-01-01",
@@ -75,7 +75,7 @@ describe("search", () => {
 
     expect(texts({ text: "walk" })).toHaveLength(10);
     expect(texts({ text: "walk", limit: 100 })).toHaveLength(25);
-    expect(t.advice.search({ text: "walk" }).matchesBySource).toEqual([
+    expect(t.advice.search({ text: "walk" }, "cli").matchesBySource).toEqual([
       { source: "Big", matches: 30 },
       { source: "Small", matches: 1 },
     ]);
@@ -89,7 +89,7 @@ describe("search", () => {
       "walk a",
       "walk c",
     ]);
-    const unknown = t.advice.search({ sources: ["Nope"] });
+    const unknown = t.advice.search({ sources: ["Nope"] }, "cli");
     expect(unknown.items).toEqual([]);
     expect(unknown.unknownSources).toEqual(["Nope"]);
   });
@@ -129,10 +129,12 @@ describe("long items", () => {
 
   it("returns 4,000 characters in full and marks longer excerpts", () => {
     t.save("S", { text: "walk ".repeat(800) });
-    expect(t.advice.search({ text: "walk" }).items[0]?.truncated).toBe(false);
+    expect(t.advice.search({ text: "walk" }, "cli").items[0]?.truncated).toBe(
+      false,
+    );
 
     t.save("L", { text: `${filler}Zebra stripes help.\n${filler}` });
-    const [item] = t.advice.search({ text: "zebra" }).items;
+    const [item] = t.advice.search({ text: "zebra" }, "cli").items;
     expect(item?.truncated).toBe(true);
     expect(item?.text).toContain("Zebra stripes help.");
     expect(item?.text.length).toBeLessThan(1000);
@@ -140,14 +142,14 @@ describe("long items", () => {
 
   it("starts at the beginning without search text", () => {
     t.save("L", { text: `Opening line. ${filler}` });
-    const [item] = t.advice.search({}).items;
+    const [item] = t.advice.search({}, "cli").items;
     expect(item?.truncated).toBe(true);
     expect(item?.text).toMatch(/^Opening line\..*…$/s);
   });
 
   it("limits an excerpt made of one very long word", () => {
     t.save("L", { text: "é".repeat(20_000) });
-    const [item] = t.advice.search({ text: "e".repeat(20_000) }).items;
+    const [item] = t.advice.search({ text: "e".repeat(20_000) }, "cli").items;
     expect(item?.truncated).toBe(true);
     expect(item?.text.length).toBeLessThanOrEqual(4001);
   });
@@ -161,13 +163,13 @@ describe("long items", () => {
       ],
       text: "",
     });
-    const id = t.advice.search({}).items[0]?.adviceId ?? "";
-    expect(t.advice.get(id)).toMatchObject({
+    const id = t.advice.search({}, "cli").items[0]?.adviceId ?? "";
+    expect(t.advice.get(id, "cli")).toMatchObject({
       text: `one\n\n${text}`,
       truncated: false,
     });
     for (const bad of ["999", "", "1e0", "1.0", " 1", "x", "9".repeat(30)]) {
-      expect(t.advice.get(bad)).toBeNull();
+      expect(t.advice.get(bad, "cli")).toBeNull();
     }
   });
 });

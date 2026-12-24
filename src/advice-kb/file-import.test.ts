@@ -39,7 +39,7 @@ describe("text files", () => {
       title: null,
       author: null,
     });
-    expect(base().listSources()).toEqual([
+    expect(base().listSources("cli")).toEqual([
       {
         name: "walk",
         type: "file",
@@ -115,7 +115,7 @@ describe("JSON files", () => {
     expect(base().addFile({ path })).toMatchObject({
       value: { name: "tips", counts: { added: 2 } },
     });
-    expect(base().search({ text: "rest" }).items[0]?.text).toBe(
+    expect(base().search({ text: "rest" }, "cli").items[0]?.text).toBe(
       "Walk first.\n\nThen rest.",
     );
   });

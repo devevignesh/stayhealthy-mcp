@@ -22,7 +22,7 @@ const stored = () => ({
   groups: t.db.select().from(documentGroups).all(),
   documents: t.db.select().from(documents).all(),
 });
-const found = (text: string) => t.advice.search({ text }).items.length;
+const found = (text: string) => t.advice.search({ text }, "cli").items.length;
 const bytes = () =>
   readdirSync(join(t.folder, "data"))
     .map((name) => readFileSync(join(t.folder, "data", name), "latin1"))
@@ -49,14 +49,17 @@ it("changes nothing but the sync time for an unchanged file", () => {
     });
   }
   expect(stored()).toEqual(before);
-  expect(t.advice.listSources()[0]?.syncedAt).toBe("2026-12-25T10:00:00.000Z");
+  expect(t.advice.listSources("cli")[0]?.syncedAt).toBe(
+    "2026-12-25T10:00:00.000Z",
+  );
 });
 
 it("updates, adds and deletes entries, and keeps their IDs", () => {
   t.advice.addFile({
     path: json("tips.json", { a: "zebraquux", b: "yakfoobar" }),
   });
-  const id = t.advice.search({ text: "zebraquux" }).items[0]?.adviceId ?? "";
+  const id =
+    t.advice.search({ text: "zebraquux" }, "cli").items[0]?.adviceId ?? "";
   json("tips.json", { a: "Walk daily.", c: "Eat well." });
 
   expect(t.advice.sync("tips")).toMatchObject({
@@ -72,7 +75,7 @@ it("updates, adds and deletes entries, and keeps their IDs", () => {
     },
   });
 
-  expect(t.advice.get(id)?.text).toBe("Walk daily.");
+  expect(t.advice.get(id, "cli")?.text).toBe("Walk daily.");
   expect([found("zebraquux"), found("yakfoobar")]).toEqual([0, 0]);
   expect([found("daily"), found("eat")]).toEqual([1, 1]);
   expect(bytes()).not.toMatch(/zebraquux|yakfoobar/);

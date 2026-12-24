@@ -2,6 +2,7 @@ import { count, eq } from "drizzle-orm";
 import type { AppDatabase } from "../db/connection.js";
 import { documentGroups, sources } from "../db/schema.js";
 import { ok, type Result } from "../shared/result.js";
+import { type Audience, hasAiAccess, isReadable } from "./access.js";
 import { nameFromFile, readAdviceFile } from "./file-import.js";
 import {
   type AdviceError,
@@ -79,7 +80,11 @@ export function addFileSource(
   });
 }
 
-export function listSources(db: AppDatabase): SourceSummary[] {
+/** AI clients get only the sources they can read. The terminal gets all. */
+export function listSources(
+  db: AppDatabase,
+  audience: Audience,
+): SourceSummary[] {
   const hidden = db
     .select({ id: documentGroups.id, sourceId: documentGroups.sourceId })
     .from(documentGroups)
@@ -97,18 +102,20 @@ export function listSources(db: AppDatabase): SourceSummary[] {
       items: count(documentGroups.id),
       syncedAt: sources.syncedAt,
       enabled: sources.enabled,
+      aiAccess: hasAiAccess,
     })
     .from(sources)
     .leftJoin(documentGroups, eq(documentGroups.sourceId, sources.id))
+    .where(audience === "ai" ? isReadable(audience) : undefined)
     .groupBy(sources.id)
     .orderBy(sources.name)
     .all()
-    .map(({ id, ...source }) => ({
+    .map(({ id, aiAccess, ...source }) => ({
       ...source,
+      aiAccess: aiAccess === 1,
       hidden: hidden
         .filter(({ sourceId }) => sourceId === id)
         .map((item) => String(item.id)),
-      aiAccess: false,
     }));
 }
 
@@ -132,7 +139,9 @@ export function describeSource(
 ): Result<SourceSummary, AdviceError> {
   const source = findSource(db, name);
   if (!source.ok) return source;
-  const summary = listSources(db).find((one) => one.name === source.value.name);
+  const summary = listSources(db, "cli").find(
+    (one) => one.name === source.value.name,
+  );
   if (!summary) throw new Error("The source list is missing a source.");
   return ok(summary);
 }

@@ -57,7 +57,7 @@ describe("source add and list", () => {
       t.file("walk.md", "Walk.");
       const result = await run("add", "file", "walk.md", "--url", url);
       expect(result.code).toBe(1);
-      expect(t.advice.listSources()).toEqual([]);
+      expect(t.advice.listSources("cli")).toEqual([]);
     },
   );
 
@@ -119,7 +119,7 @@ describe("source disable, enable and remove", () => {
     const { code, out } = await run("remove", "A");
     expect(code).toBe(0);
     expect(out).toContain('"A" and its 2 items');
-    expect(t.advice.listSources()).toEqual([]);
+    expect(t.advice.listSources("cli")).toEqual([]);
   });
 
   it.each([
@@ -130,7 +130,7 @@ describe("source disable, enable and remove", () => {
     t.save("A", { text: "Walk." });
     terminal = given;
     expect((await run("remove", "A")).code).toBe(1);
-    expect(t.advice.listSources()).toHaveLength(1);
+    expect(t.advice.listSources("cli")).toHaveLength(1);
   });
 
   it("explains an unknown name before asking", async () => {
@@ -138,5 +138,60 @@ describe("source disable, enable and remove", () => {
     const result = await run("remove", "nope");
     expect(result.code).toBe(1);
     expect(result.out).toBe("");
+  });
+});
+
+describe("AI access", () => {
+  const isOn = () => t.advice.listSources("ai").length === 1;
+
+  it("is offered after adding and needs a typed yes", async () => {
+    terminal = { interactive: true, answer: "yes" };
+    const { code, out } = await run("add", "file", t.file("a.md", "Walk."));
+    expect(code).toBe(0);
+    expect(out).toContain("sends it to its provider");
+    expect(isOn()).toBe(true);
+  });
+
+  it.each([
+    { interactive: true, answer: "no" },
+    { interactive: false, answer: "yes" },
+  ])("stays off for %j, and the source is still added", async (given) => {
+    terminal = given;
+    const { code, out } = await run("add", "file", t.file("a.md", "Walk."));
+    expect(code).toBe(0);
+    expect(out).toContain("source ai-access");
+    expect(isOn()).toBe(false);
+    expect(t.advice.listSources("cli")).toHaveLength(1);
+  });
+
+  it("turns on after yes, and off without a terminal", async () => {
+    t.save("A", { text: "Walk." });
+    terminal = { interactive: true, answer: "yes" };
+    expect((await run("ai-access", "A", "on")).code).toBe(0);
+    expect((await run("list")).out).toContain("AI access: on");
+    terminal = { interactive: false, answer: "" };
+    expect((await run("ai-access", "A", "off")).code).toBe(0);
+    expect(isOn()).toBe(false);
+  });
+
+  it.each([
+    { interactive: true, answer: "y" },
+    { interactive: false, answer: "yes" },
+  ])("is not turned on for %j", async (given) => {
+    t.save("A", { text: "Walk." });
+    terminal = given;
+    expect((await run("ai-access", "A", "on")).code).toBe(1);
+    expect(isOn()).toBe(false);
+  });
+
+  it("explains wrong input", async () => {
+    terminal = { interactive: true, answer: "yes" };
+    for (const state of ["on", "off"]) {
+      const unknown = await run("ai-access", "nope", state);
+      expect(unknown.code).toBe(1);
+      expect(unknown.err).toContain("No source is named");
+      expect(unknown.out).toBe("");
+    }
+    expect((await run("ai-access", "A", "maybe")).err).toContain("Usage:");
   });
 });

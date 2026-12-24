@@ -34,6 +34,7 @@ Commands:
   source list                      List your advice sources
   source sync [name]               Read your sources' files again
   source disable|enable <name>     Leave a source out of search, or bring it back
+  source ai-access <name> on|off   Choose whether AI clients can read a source
   source remove <name>             Delete a source and all its text
   advice search [words]            Search your advice sources
   advice hide|unhide <advice-id>   Leave one item out of search, or bring it back

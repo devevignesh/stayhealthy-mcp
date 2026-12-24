@@ -10,7 +10,8 @@ import {
 } from "../db/schema.js";
 
 const t = setUpAdvice();
-const found = () => t.advice.search({ text: "walk" }).items.map((i) => i.text);
+const found = () =>
+  t.advice.search({ text: "walk" }, "cli").items.map((i) => i.text);
 const bytes = () =>
   readdirSync(join(t.folder, "data"))
     .map((name) => readFileSync(join(t.folder, "data", name), "latin1"))
@@ -19,16 +20,20 @@ const bytes = () =>
 it("leaves a disabled source out of every read until it is enabled", () => {
   t.save("A", { text: "Walk A." });
   t.save("B", { text: "Walk B." });
-  const id = t.advice.search({ sources: ["A"] }).items[0]?.adviceId ?? "";
+  const id =
+    t.advice.search({ sources: ["A"] }, "cli").items[0]?.adviceId ?? "";
 
   expect(t.advice.setEnabled("A", false).ok).toBe(true);
   expect(found()).toEqual(["Walk B."]);
-  expect(t.advice.get(id)).toBeNull();
-  expect(t.advice.search({ sources: ["A"] })).toMatchObject({
+  expect(t.advice.get(id, "cli")).toBeNull();
+  expect(t.advice.search({ sources: ["A"] }, "cli")).toMatchObject({
     items: [],
     unknownSources: ["A"],
   });
-  expect(t.advice.listSources()[0]).toMatchObject({ enabled: false, items: 1 });
+  expect(t.advice.listSources("cli")[0]).toMatchObject({
+    enabled: false,
+    items: 1,
+  });
 
   t.advice.setEnabled("A", true);
   expect(found()).toHaveLength(2);
@@ -40,15 +45,15 @@ it("leaves a disabled source out of every read until it is enabled", () => {
 it("keeps an item hidden after a sync changes it", () => {
   const path = t.file("walk.md", "Walk.");
   t.advice.addFile({ path });
-  const id = t.advice.search({}).items[0]?.adviceId ?? "";
+  const id = t.advice.search({}, "cli").items[0]?.adviceId ?? "";
 
   expect(t.advice.setHidden(id, true)).toBe(true);
   t.file("walk.md", "Walk more.");
   t.advice.sync();
   expect(found()).toEqual([]);
-  expect(t.advice.get(id)).toBeNull();
-  expect(t.advice.search({}).matchesBySource).toEqual([]);
-  expect(t.advice.listSources()[0]?.hidden).toEqual([id]);
+  expect(t.advice.get(id, "cli")).toBeNull();
+  expect(t.advice.search({}, "cli").matchesBySource).toEqual([]);
+  expect(t.advice.listSources("cli")[0]?.hidden).toEqual([id]);
 
   expect(t.advice.setHidden(id, false)).toBe(true);
   expect(found()).toEqual(["Walk more."]);
@@ -72,7 +77,7 @@ it("removes a source with every trace of its text", () => {
 
   expect(bytes()).not.toMatch(/zebraquux|yakfoobar|Secretname/);
   expect(found()).toEqual(["Walk on."]);
-  expect(t.advice.search({ text: "again" }).items).toEqual([]);
+  expect(t.advice.search({ text: "again" }, "cli").items).toEqual([]);
   for (const table of [sources, documentGroups, documents, documentLabels]) {
     expect(t.db.select().from(table).all()).toHaveLength(1);
   }
@@ -81,8 +86,8 @@ it("removes a source with every trace of its text", () => {
 
 it("never gives a removed item's ID to a new one", () => {
   t.save("A", { text: "Walk." });
-  const id = t.advice.search({}).items[0]?.adviceId ?? "";
+  const id = t.advice.search({}, "cli").items[0]?.adviceId ?? "";
   t.advice.remove("A");
   t.save("A", { text: "Walk." });
-  expect(t.advice.get(id)).toBeNull();
+  expect(t.advice.get(id, "cli")).toBeNull();
 });

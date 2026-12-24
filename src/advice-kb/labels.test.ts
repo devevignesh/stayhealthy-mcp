@@ -77,7 +77,9 @@ describe("labels on stored items", () => {
   it("filters by topic, and keeps items without one searchable", () => {
     t.save("S", { text: "Walk daily." }, { text: "Breathe daily." });
     const texts = (topic?: "walking" | "sleep") =>
-      t.advice.search({ text: "daily", topic }).items.map(({ text }) => text);
+      t.advice
+        .search({ text: "daily", topic }, "cli")
+        .items.map(({ text }) => text);
     expect(texts("walking")).toEqual(["Walk daily."]);
     expect(texts("sleep")).toEqual([]);
     expect(texts()).toHaveLength(2);
@@ -88,7 +90,7 @@ describe("labels on stored items", () => {
       title: "Sleep over 60",
       text: `Walk. ${"filler ".repeat(1000)} asthma`,
     });
-    expect(t.advice.search({ text: "walk" }).items[0]).toMatchObject({
+    expect(t.advice.search({ text: "walk" }, "cli").items[0]).toMatchObject({
       truncated: true,
       topics: ["walking", "sleep"],
       ageMentions: ["over 60"],
@@ -114,6 +116,6 @@ describe("labels on stored items", () => {
       .run();
 
     const reopened = openAdviceBase(t.db, () => t.now);
-    expect(reopened.search({}).items[0]?.topics).toEqual(["walking"]);
+    expect(reopened.search({}, "cli").items[0]?.topics).toEqual(["walking"]);
   });
 });

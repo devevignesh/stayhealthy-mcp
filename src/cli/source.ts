@@ -1,9 +1,10 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type {
-  AdviceBase,
-  AdviceError,
-  SourceSummary,
+import {
+  type AdviceBase,
+  type AdviceError,
+  SOURCE_ACCESS,
+  type SourceSummary,
 } from "../advice-kb/index.js";
 import type { CliIo } from "./io.js";
 import { printableLine } from "./printable.js";
@@ -15,6 +16,7 @@ const USAGE = `Usage: npm run cli -- source <command>
   sync [name]
   disable <name>
   enable <name>
+  ai-access <name> on|off
   remove <name>`;
 
 /** Relative paths start at the given folder. */
@@ -27,11 +29,15 @@ export async function runSource(
   const [command, ...rest] = args;
   if (command === "add") return add(rest, io, advice, folder);
   if (command === "list" && rest.length === 0) return list(io, advice);
-  const [name] = rest;
+  const [name, state] = rest;
   if (name !== undefined && rest.length === 1) {
     if (command === "disable") return setEnabled(name, false, io, advice);
     if (command === "enable") return setEnabled(name, true, io, advice);
     if (command === "remove") return remove(name, io, advice);
+  }
+  if (command === "ai-access" && name !== undefined && rest.length === 2) {
+    if (state === "on") return allowAi(name, io, advice);
+    if (state === "off") return stopAi(name, io, advice);
   }
   if (command === "sync" && rest.length <= 1) return sync(name, io, advice);
   return usage(io);
@@ -58,12 +64,12 @@ function parseAdd(args: readonly string[]) {
   }
 }
 
-function add(
+async function add(
   args: readonly string[],
   io: CliIo,
   advice: AdviceBase,
   folder: string,
-): number {
+): Promise<number> {
   const parsed = parseAdd(args);
   const [type, path, ...rest] = parsed?.positionals ?? [];
   if (!parsed || type !== "file" || !path || rest.length > 0) return usage(io);
@@ -79,14 +85,59 @@ function add(
   });
   if (!added.ok) return fail(io, added.error);
   const { name, counts } = added.value;
-  io.out(`Added "${name}" with ${items(counts.added)}.`);
+  io.out(`Added "${printableLine(name)}" with ${items(counts.added)}.\n`);
+  if (io.interactive && (await agrees(io))) {
+    const allowed = advice.setAiAccess(name, true);
+    if (!allowed.ok) return fail(io, allowed.error);
+    io.out(AI_ON);
+  } else {
+    io.out(
+      "AI clients cannot read it. To allow that: npm run cli -- source ai-access <name> on",
+    );
+  }
+  return 0;
+}
+
+const AI_ON = "AI clients can now read this source.";
+
+async function agrees(io: CliIo): Promise<boolean> {
+  io.out(SOURCE_ACCESS.text);
+  const answer = await io.ask("\nType yes to allow this: ");
+  return answer.trim() === "yes";
+}
+
+async function allowAi(
+  name: string,
+  io: CliIo,
+  advice: AdviceBase,
+): Promise<number> {
+  if (!io.interactive) {
+    io.err("Turning on AI access needs an interactive terminal.");
+    return 1;
+  }
+  const source = advice.findSource(name);
+  if (!source.ok) return fail(io, source.error);
+  if (!(await agrees(io))) {
+    io.err("Nothing changed.");
+    return 1;
+  }
+  const allowed = advice.setAiAccess(name, true);
+  if (!allowed.ok) return fail(io, allowed.error);
+  io.out(AI_ON);
+  return 0;
+}
+
+function stopAi(name: string, io: CliIo, advice: AdviceBase): number {
+  const stopped = advice.setAiAccess(name, false);
+  if (!stopped.ok) return fail(io, stopped.error);
+  io.out("AI clients can no longer read this source.");
   return 0;
 }
 
 const items = (count: number) => `${count} item${count === 1 ? "" : "s"}`;
 
 function list(io: CliIo, advice: AdviceBase): number {
-  const sources = advice.listSources();
+  const sources = advice.listSources("cli");
   io.out(
     sources.length === 0
       ? "No sources yet. Add one with: npm run cli -- source add file <path>"

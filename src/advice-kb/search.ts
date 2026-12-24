@@ -1,6 +1,7 @@
-import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, count, eq, inArray, not, type SQL, sql } from "drizzle-orm";
 import type { AppDatabase } from "../db/connection.js";
 import { documentGroups, documentLabels, sources } from "../db/schema.js";
+import { type Audience, hasAiAccess, isReadable } from "./access.js";
 import {
   findAgeMentions,
   findClinicalTerms,
@@ -53,11 +54,13 @@ export interface AdviceResults {
   matchesBySource: { source: string; matches: number }[];
   /** Names in the query that match no readable source. */
   unknownSources: string[];
+  /** Enabled sources that AI clients cannot read. */
+  sourcesWithoutAccess: number;
 }
 
-/** Every read uses this, so a disabled or hidden item cannot slip through. */
-const isVisible = () =>
-  and(eq(sources.enabled, true), eq(documentGroups.hidden, false));
+/** Every read uses this, so a disabled, hidden or private item cannot slip through. */
+const isVisible = (audience: Audience) =>
+  and(isReadable(audience), eq(documentGroups.hidden, false));
 
 const hasTopic = (topic: Topic) =>
   sql`exists (select 1 from ${documentLabels}
@@ -67,13 +70,14 @@ const hasTopic = (topic: Topic) =>
 export function searchAdvice(
   db: AppDatabase,
   query: AdviceQuery,
+  audience: Audience,
 ): AdviceResults {
   const names = query.sources?.length
     ? query.sources.map(normalizeName)
     : undefined;
   const match = toMatch(query.text ?? "");
   const matching = and(
-    isVisible(),
+    isVisible(audience),
     names && inArray(sources.name, names),
     query.topic && hasTopic(query.topic),
     match === null ? undefined : sql`documents_fts match ${match}`,
@@ -93,31 +97,37 @@ export function searchAdvice(
   );
   return {
     items: ids.flatMap(({ id }) => {
-      const item = readItem(db, eq(documentGroups.id, id));
+      const item = readItem(db, eq(documentGroups.id, id), audience);
       return item ? [shorten(db, item, match)] : [];
     }),
     matchesBySource: db.all(
       sql`select ${sources.name} as source, count(*) as matches ${from}
         group by ${sources.id} order by matches desc, source`,
     ),
-    unknownSources: unknownSources(db, names ?? []),
+    unknownSources: unknownSources(db, names ?? [], audience),
+    sourcesWithoutAccess: countWithoutAccess(db),
   };
 }
 
 export function getAdvice(
   db: AppDatabase,
   adviceId: string,
+  audience: Audience,
 ): AdviceItem | null {
   const id = toItemId(adviceId);
-  return id === null ? null : readItem(db, eq(documentGroups.id, id));
+  return id === null ? null : readItem(db, eq(documentGroups.id, id), audience);
 }
 
-function readItem(db: AppDatabase, which: SQL): AdviceItem | null {
+function readItem(
+  db: AppDatabase,
+  which: SQL,
+  audience: Audience,
+): AdviceItem | null {
   const row = db
     .select()
     .from(documentGroups)
     .innerJoin(sources, eq(sources.id, documentGroups.sourceId))
-    .where(and(which, isVisible()))
+    .where(and(which, isVisible(audience)))
     .get();
   if (!row) return null;
   const { document_groups: group, sources: source } = row;
@@ -188,12 +198,25 @@ function toMatch(text: string): string | null {
   return quoted.length > 0 ? quoted.join(" ") : '""';
 }
 
-function unknownSources(db: AppDatabase, names: readonly string[]): string[] {
+export function countWithoutAccess(db: AppDatabase): number {
+  const row = db
+    .select({ total: count() })
+    .from(sources)
+    .where(and(eq(sources.enabled, true), not(hasAiAccess)))
+    .get();
+  return row?.total ?? 0;
+}
+
+function unknownSources(
+  db: AppDatabase,
+  names: readonly string[],
+  audience: Audience,
+): string[] {
   if (names.length === 0) return [];
   const known = db
     .select({ name: sources.name })
     .from(sources)
-    .where(and(inArray(sources.name, [...names]), eq(sources.enabled, true)))
+    .where(and(inArray(sources.name, [...names]), isReadable(audience)))
     .all();
   return names.filter((name) => !known.some((source) => source.name === name));
 }

@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { type AppDatabase, eraseDeleted } from "../db/connection.js";
-import { documentGroups, sources } from "../db/schema.js";
+import { documentGroups, sourceAccessEvents, sources } from "../db/schema.js";
 import { ok, type Result } from "../shared/result.js";
+import { SOURCE_ACCESS } from "./access.js";
 import { findSource } from "./sources.js";
 import {
   type AdviceError,
@@ -68,4 +69,24 @@ export function removeSource(
   return removed.ok
     ? ok({ items: removed.value, erased: eraseDeleted(db) })
     : removed;
+}
+
+/** Adds to the history. The newest entry decides. */
+export function setAiAccess(
+  db: AppDatabase,
+  name: string,
+  allowed: boolean,
+  now: Date,
+): Result<null, AdviceError> {
+  const source = findSource(db, name);
+  if (!source.ok) return source;
+  db.insert(sourceAccessEvents)
+    .values({
+      sourceId: source.value.id,
+      action: allowed ? "granted" : "revoked",
+      textVersion: SOURCE_ACCESS.version,
+      recordedAt: now.toISOString(),
+    })
+    .run();
+  return ok(null);
 }

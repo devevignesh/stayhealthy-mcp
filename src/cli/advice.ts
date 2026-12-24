@@ -77,11 +77,14 @@ function search(
   if (!parsed) return usage(io);
   const topic = TOPICS.find((name) => name === parsed.values.topic);
   if (parsed.values.topic !== undefined && !topic) return usage(io);
-  const results = advice.search({
-    text: parsed.positionals.join(" "),
-    sources: parsed.values.source,
-    topic,
-  });
+  const results = advice.search(
+    {
+      text: parsed.positionals.join(" "),
+      sources: parsed.values.source,
+      topic,
+    },
+    "cli",
+  );
   if (results.unknownSources.length > 0) {
     for (const name of results.unknownSources) {
       io.err(`No enabled source is named "${printableLine(name)}".`);
