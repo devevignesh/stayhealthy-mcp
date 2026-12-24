@@ -179,7 +179,7 @@ This does not pause the build.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| A running Claude server blocks the log checkpoint, so deleted text stays in the log | Medium | The command says so, and the next command finishes it. Tested in T16. |
+| A running Claude server blocks the log checkpoint, so deleted text stays in the log | Medium | The command says so, and quitting Claude finishes it. Tested in T16. |
 | The new tables break an existing database | High | The migration only adds tables, and T16 tests an upgrade with existing rows. |
 | Keyword topics mislabel items | Low | Topics only filter. Everything stays searchable. |
 | Imported text tries to steer Claude | Medium | Marked untrusted. No MCP tool can change a source, setting or goal. |

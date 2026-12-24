@@ -111,7 +111,7 @@ New tables only. Existing tables do not change.
 | `document_labels` | Topics |
 | `documents_fts` | Search index, rebuilt from stored text |
 
-- Deleted text is overwritten in the database file and its write-ahead log, not only unlinked. If another program blocks this, the command says so and the next one finishes it.
+- Deleted text is overwritten in the database file and its write-ahead log, not only unlinked. If another program blocks this, the command says so, and quitting that program finishes it.
 - Importers write only through this module, in one transaction per batch.
 - `disconnect google` keeps advice. `data delete-all` removes it. That command must be fixed first, because it currently fails once a full-text table exists.
 

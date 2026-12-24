@@ -1,18 +1,24 @@
 import {
   chmodSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PROJECT_ROOT } from "../shared/project.js";
 import { SetupError } from "../shared/setup-error.js";
-import { dataDirectory, openDatabase } from "./connection.js";
-import { consentEvents } from "./schema.js";
+import { dataDirectory, eraseDeleted, openDatabase } from "./connection.js";
+import { consentEvents, dailyData } from "./schema.js";
 
 const mode = (path: string) => statSync(path).mode & 0o777;
 
@@ -73,6 +79,54 @@ describe("openDatabase", () => {
     expect(mode(shared)).toBe(0o755);
     expect(readdirSync(shared)).toEqual([]);
   });
+});
+
+it("keeps consent and health rows when it adds the advice tables", () => {
+  // The first two migrations are what an existing user already has.
+  const source = join(PROJECT_ROOT, "src/db/migrations");
+  const old = join(root, "old-migrations");
+  cpSync(source, old, { recursive: true });
+  const journalFile = join(old, "meta/_journal.json");
+  const journal = JSON.parse(readFileSync(journalFile, "utf8"));
+  journal.entries = journal.entries.slice(0, 2);
+  writeFileSync(journalFile, JSON.stringify(journal));
+
+  const data = join(root, "data");
+  mkdirSync(data, { mode: 0o700 });
+  const before = new Database(join(data, "stayhealthy.db"));
+  migrate(drizzle(before), { migrationsFolder: old });
+  before.exec(
+    "INSERT INTO consent_events VALUES (1, 'ai', 'granted', '1', '2026-12-24'); INSERT INTO daily_data VALUES ('steps', '2026-12-24', 'recorded', '1', 1, '2026-12-24')",
+  );
+  before.close();
+
+  const db = openDatabase(data);
+  expect(db.select().from(consentEvents).all()).toHaveLength(1);
+  expect(db.select().from(dailyData).all()).toHaveLength(1);
+  expect(
+    db.$client.prepare("SELECT count(*) AS n FROM documents_fts").get(),
+  ).toEqual({ n: 0 });
+  db.$client.close();
+});
+
+it("leaves no trace of deleted text in the files", () => {
+  const db = openDatabase(root);
+  const bytes = () =>
+    readdirSync(root)
+      .map((file) => readFileSync(join(root, file), "latin1"))
+      .join("");
+  const add = db.$client.prepare(
+    "INSERT INTO documents_fts (rowid, title, text) VALUES (?, '', ?)",
+  );
+  for (let id = 1; id <= 300; id++) {
+    add.run(id, id === 150 ? "zebraquux" : `walk ${id}`);
+  }
+  expect(bytes()).toContain("zebraquux");
+
+  db.$client.exec("DELETE FROM documents_fts WHERE rowid = 150");
+  expect(eraseDeleted(db)).toBe(true);
+  expect(bytes()).not.toContain("zebraquux");
+  db.$client.close();
 });
 
 it("explains how to start over when the database is damaged", () => {

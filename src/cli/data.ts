@@ -38,7 +38,7 @@ export async function runData(
       "This permanently deletes from this Mac:",
       ...stored.map((label) => `  - Keychain: ${label}`),
       ...(files.length > 0
-        ? [`  - ${directory}: all health data and consent records`]
+        ? [`  - ${directory}: all health data, advice and consent records`]
         : [`No health data was found in ${directory}.`]),
     ].join("\n"),
   );

@@ -62,6 +62,8 @@ export function openDatabase(directory: string) {
 
 function migrated(client: Database.Database) {
   client.pragma("journal_mode = WAL");
+  // Without this, deleted text stays readable in the file.
+  client.pragma("secure_delete = ON");
   const db = drizzle(client, { schema });
   try {
     migrate(db, { migrationsFolder });
@@ -70,6 +72,14 @@ function migrated(client: Database.Database) {
     migrate(db, { migrationsFolder });
   }
   return db;
+}
+
+/**
+ * Clears deleted text out of the write-ahead log too. Returns false if another
+ * program is using the database, whose exit then finishes the job.
+ */
+export function eraseDeleted(db: AppDatabase): boolean {
+  return db.$client.pragma("wal_checkpoint(TRUNCATE)", { simple: true }) === 0;
 }
 
 const isDamaged = (error: unknown) =>
@@ -126,7 +136,8 @@ function emptyDatabase(file: string): void {
     client.pragma("foreign_keys = OFF");
     const tables = client
       .prepare<[], { name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%'",
+        // A search index's internal tables are emptied through the index.
+        "SELECT name FROM pragma_table_list WHERE schema = 'main' AND type IN ('table', 'virtual') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%'",
       )
       .all();
     const statements = tables.map(({ name }) => `DELETE FROM "${name}";`);

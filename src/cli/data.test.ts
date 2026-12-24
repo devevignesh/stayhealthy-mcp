@@ -184,6 +184,21 @@ describe("data delete-all", () => {
     server.$client.close();
   });
 
+  it("empties the search index, which has internal tables", async () => {
+    const server = openDatabase(directory);
+    server.$client.exec(
+      "INSERT INTO documents_fts (rowid, title, text) VALUES (1, 'Walk', 'after meals')",
+    );
+
+    expect((await run()).code).toBe(0);
+    expect(
+      server.$client
+        .prepare("SELECT rowid FROM documents_fts WHERE documents_fts MATCH ?")
+        .all("meals"),
+    ).toEqual([]);
+    server.$client.close();
+  });
+
   it("deletes nothing while another program locks the database", async () => {
     const other = openDatabase(directory);
     other.$client.exec("BEGIN IMMEDIATE");
