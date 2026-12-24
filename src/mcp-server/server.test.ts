@@ -25,7 +25,11 @@ async function connect(status: () => Promise<ConnectionStatus>) {
   const connector = {
     getConnectionStatus: status,
   } as HealthConnector;
-  const server = createServer({ connector, log: (entry) => logs.push(entry) });
+  const server = createServer({
+    connector,
+    log: (entry) => logs.push(entry),
+    now: () => new Date(),
+  });
   const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);

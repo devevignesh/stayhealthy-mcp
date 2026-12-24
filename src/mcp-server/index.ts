@@ -8,7 +8,9 @@ import { logToStderr } from "./tool.js";
 try {
   const db = openDatabase(dataDirectory(process.env));
   const connector = openHealthConnector(db, process.env);
-  serveStdio(() => createServer({ connector, log: logToStderr }));
+  serveStdio(() =>
+    createServer({ connector, log: logToStderr, now: () => new Date() }),
+  );
 } catch (error) {
   if (!(error instanceof SetupError)) throw error;
   console.error(error.message);

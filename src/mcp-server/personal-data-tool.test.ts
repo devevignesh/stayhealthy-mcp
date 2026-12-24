@@ -15,7 +15,7 @@ import {
 import { createServer } from "./server.js";
 import type { LogEntry } from "./tool.js";
 
-const PERSONAL_DATA_TOOLS = ["get_device_status"];
+const PERSONAL_DATA_TOOLS = ["get_device_status", "get_activity_summary"];
 
 let directory: string;
 let db: AppDatabase;
@@ -79,7 +79,11 @@ beforeEach(async () => {
       random: () => 0,
     }),
   });
-  const server = createServer({ connector, log: (entry) => logs.push(entry) });
+  const server = createServer({
+    connector,
+    log: (entry) => logs.push(entry),
+    now: () => new Date(),
+  });
   client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
