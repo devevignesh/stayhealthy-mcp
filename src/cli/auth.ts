@@ -1,7 +1,10 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { dataDirectory, openDatabase } from "../db/connection.js";
 import {
+  createConsentLog,
   createTokenStore,
+  GOOGLE_DISCLOSURE,
   GOOGLE_SCOPES,
   type GoogleClient,
   type GoogleGrant,
@@ -14,15 +17,6 @@ import type { Result } from "../shared/result.js";
 import type { CliIo } from "./io.js";
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
-
-const DISCLOSURE = `StayHealthy will ask Google for read-only access to your:
-  - steps, active minutes, sleep
-  - paired devices and their last sync time
-
-Why: to report your activity and to propose and track walking goals.
-Where: health data is stored on this Mac in ~/.stayhealthy. Your Google
-sign-in is stored in the macOS Keychain. Nothing is sent to an AI client
-until you allow that in a separate step.`;
 
 const SCOPE_FEATURES: Record<(typeof GOOGLE_SCOPES)[number], string> = {
   [GOOGLE_SCOPES[0]]: "steps and active minutes",
@@ -49,6 +43,7 @@ export const signInMessages: Record<SignInError, string> = {
 
 export interface AuthDeps {
   store: TokenStore;
+  recordDisclosureAccepted(): void;
   signIn(
     client: GoogleClient,
     io: CliIo,
@@ -61,6 +56,11 @@ const openInBrowser = async (url: string) => {
 
 const defaultDeps = (): AuthDeps => ({
   store: createTokenStore(keychain, process.env),
+  recordDisclosureAccepted() {
+    const db = openDatabase(dataDirectory(process.env));
+    createConsentLog(db, () => new Date()).acceptGoogleDisclosure();
+    db.$client.close();
+  },
   signIn: (client, io) =>
     signInToGoogle({
       client,
@@ -87,26 +87,11 @@ export async function runAuth(
     io.err("Sign-in needs an interactive terminal.");
     return 1;
   }
-  try {
-    return await signIn(io, deps);
-  } catch (error) {
-    if (!(error instanceof KeychainError)) throw error;
-    io.err(
-      "The macOS Keychain could not be used. Unlock it, allow access, then try again.",
-    );
-    return 1;
-  }
+  return signIn(io, deps);
 }
 
-class KeychainError extends Error {}
-
-const usingKeychain = <T>(operation: Promise<T>): Promise<T> =>
-  operation.catch(() => {
-    throw new KeychainError();
-  });
-
 async function signIn(io: CliIo, deps: AuthDeps): Promise<number> {
-  const client = await usingKeychain(deps.store.clientForSignIn());
+  const client = await deps.store.clientForSignIn();
   if (client === null) {
     io.err(
       "No Google OAuth client found. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for the first sign-in.",
@@ -114,18 +99,20 @@ async function signIn(io: CliIo, deps: AuthDeps): Promise<number> {
     return 1;
   }
 
-  io.out(DISCLOSURE);
+  io.out(GOOGLE_DISCLOSURE.text);
   if ((await io.ask("\nType yes to continue: ")).trim() !== "yes") {
     io.err("Sign-in cancelled.");
     return 1;
   }
+
+  deps.recordDisclosureAccepted();
 
   const result = await deps.signIn(client, io);
   if (!result.ok) {
     io.err(signInMessages[result.error]);
     return 1;
   }
-  await usingKeychain(deps.store.save({ client, grant: result.value }));
+  await deps.store.save({ client, grant: result.value });
 
   io.out("Connected to Google Health.");
   const missing = GOOGLE_SCOPES.filter(

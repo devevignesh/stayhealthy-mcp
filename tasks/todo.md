@@ -6,11 +6,11 @@ Details and acceptance criteria: [plan.md](plan.md)
 
 - [x] T1: Project setup
 - [x] T2: Sign in to Google Health
-- [ ] **Checkpoint A: real account**
+- [ ] **Checkpoint A: real account** (sign-in and refresh work; the "In production" check is still open)
 
 ## Phase 2: Device status in Claude
 
-- [ ] T3: Database and consent
+- [x] T3: Database and consent
 - [ ] T4: MCP shell with `get_connection_status`
 - [ ] T5: Google Health client and `cli devices`
 - [ ] T6: Consent gate and `get_device_status`

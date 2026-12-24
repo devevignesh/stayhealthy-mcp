@@ -10,3 +10,9 @@ export {
   keychain,
   type TokenStore,
 } from "./auth/token-store.js";
+export {
+  AI_CONSENT,
+  type ConsentLog,
+  createConsentLog,
+  GOOGLE_DISCLOSURE,
+} from "./consent.js";

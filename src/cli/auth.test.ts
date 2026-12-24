@@ -17,7 +17,6 @@ const CLIENT = { clientId: "id", clientSecret: "client-secret" };
 function setup(
   options: {
     answer?: string;
-    keychainFails?: "read" | "write";
     interactive?: boolean;
     client?: typeof CLIENT | null;
     result?: Awaited<ReturnType<AuthDeps["signIn"]>>;
@@ -25,7 +24,7 @@ function setup(
 ) {
   const lines: string[] = [];
   const saved: unknown[] = [];
-  let signIns = 0;
+  const events: string[] = [];
   const io: CliIo = {
     interactive: options.interactive ?? true,
     out: (text) => lines.push(text),
@@ -33,19 +32,18 @@ function setup(
     ask: async () => options.answer ?? "yes",
   };
   const deps: AuthDeps = {
+    recordDisclosureAccepted: () => events.push("accepted"),
     store: {
       clientForSignIn: async () => {
-        if (options.keychainFails === "read") throw new Error("locked");
         return options.client === undefined ? CLIENT : options.client;
       },
       load: async () => null,
       save: async (connection) => {
-        if (options.keychainFails === "write") throw new Error("locked");
         saved.push(connection);
       },
     },
     signIn: async () => {
-      signIns += 1;
+      events.push("sign-in");
       return options.result ?? { ok: true, value: GRANT };
     },
   };
@@ -54,7 +52,7 @@ function setup(
     deps,
     saved,
     text: () => lines.join("\n"),
-    signIns: () => signIns,
+    events,
   };
 }
 
@@ -65,6 +63,7 @@ describe("cli auth google", () => {
     expect(await runAuth(["google"], t.io, t.deps)).toBe(0);
     expect(t.text()).toContain("steps, active minutes, sleep");
     expect(t.text()).toContain("~/.stayhealthy");
+    expect(t.events).toEqual(["accepted", "sign-in"]);
     expect(t.saved).toEqual([{ client: CLIENT, grant: GRANT }]);
     expect(t.text()).not.toContain("secret");
   });
@@ -75,7 +74,7 @@ describe("cli auth google", () => {
       const t = setup({ answer });
 
       expect(await runAuth(["google"], t.io, t.deps)).toBe(1);
-      expect(t.signIns()).toBe(0);
+      expect(t.events).toEqual([]);
       expect(t.saved).toEqual([]);
     },
   );
@@ -84,7 +83,7 @@ describe("cli auth google", () => {
     const t = setup({ interactive: false });
 
     expect(await runAuth(["google"], t.io, t.deps)).toBe(1);
-    expect(t.signIns()).toBe(0);
+    expect(t.events).toEqual([]);
     expect(t.text()).toContain("interactive terminal");
   });
 
@@ -93,7 +92,7 @@ describe("cli auth google", () => {
 
     expect(await runAuth(["google"], t.io, t.deps)).toBe(1);
     expect(t.text()).toContain("GOOGLE_CLIENT_ID");
-    expect(t.signIns()).toBe(0);
+    expect(t.events).toEqual([]);
   });
 
   it("names the features lost to declined scopes", async () => {
@@ -115,17 +114,6 @@ describe("cli auth google", () => {
     expect(t.saved).toEqual([]);
     expect(t.text()).toContain(signInMessages.account_not_linked);
   });
-
-  it.each(["read", "write"] as const)(
-    "explains a Keychain %s failure",
-    async (keychainFails) => {
-      const t = setup({ keychainFails });
-
-      expect(await runAuth(["google"], t.io, t.deps)).toBe(1);
-      expect(t.text()).toContain("macOS Keychain could not be used");
-      expect(t.text()).not.toContain("Connected");
-    },
-  );
 
   it("has a distinct message for every failure", () => {
     const messages = Object.values<string>(

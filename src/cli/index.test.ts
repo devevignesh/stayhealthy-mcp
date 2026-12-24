@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { run } from "./index.js";
 import type { CliIo } from "./io.js";
 
@@ -51,5 +51,14 @@ describe("cli", () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("Unknown command: nope");
+  });
+
+  it("explains a setup problem without a stack trace", async () => {
+    vi.stubEnv("STAYHEALTHY_HOME", "relative");
+    const { io, err } = captureIo();
+
+    expect(await run(["consent", "ai", "status"], io)).toBe(1);
+    expect(err).toEqual(["STAYHEALTHY_HOME must be an absolute path."]);
+    vi.unstubAllEnvs();
   });
 });

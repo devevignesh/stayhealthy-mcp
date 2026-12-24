@@ -1,22 +1,61 @@
+import {
+  type AppDatabase,
+  dataDirectory,
+  openDatabase,
+} from "../db/connection.js";
+import { createConsentLog } from "../health-connector/index.js";
+import { SetupError } from "../shared/setup-error.js";
 import { runAuth } from "./auth.js";
+import { runConsent } from "./consent.js";
 import { askOn, type CliIo } from "./io.js";
 
 const USAGE = `Usage: npm run cli -- <command>
 
 Commands:
-  auth google  Sign in to Google Health
+  auth google                      Sign in to Google Health
+  consent ai grant|revoke|status   Control whether an AI client can read your data
 
 Options:
-  -h, --help  Show this help`;
+  -h, --help                       Show this help`;
+
+async function withDatabase(
+  use: (db: AppDatabase) => Promise<number>,
+): Promise<number> {
+  const db = openDatabase(dataDirectory(process.env));
+  try {
+    return await use(db);
+  } finally {
+    db.$client.close();
+  }
+}
 
 /** Runs one command and returns the process exit code. */
 export async function run(argv: readonly string[], io: CliIo): Promise<number> {
+  try {
+    return await dispatch(argv, io);
+  } catch (error) {
+    if (!(error instanceof SetupError)) throw error;
+    io.err(error.message);
+    return 1;
+  }
+}
+
+async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
   const [command, ...args] = argv;
   if (command === "--help" || command === "-h") {
     io.out(USAGE);
     return 0;
   }
   if (command === "auth") return runAuth(args, io);
+  if (command === "consent") {
+    return withDatabase((db) =>
+      runConsent(
+        args,
+        io,
+        createConsentLog(db, () => new Date()),
+      ),
+    );
+  }
   if (command !== undefined) {
     io.err(`Unknown command: ${command}\n`);
   }

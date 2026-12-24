@@ -1,5 +1,6 @@
 import { AsyncEntry } from "@napi-rs/keyring";
 import { z } from "zod";
+import { SetupError } from "../../shared/setup-error.js";
 import type { GoogleClient, GoogleGrant } from "./oauth.js";
 
 export interface SecretStore {
@@ -46,8 +47,19 @@ export function createTokenStore(
   secrets: SecretStore,
   env: NodeJS.ProcessEnv,
 ): TokenStore {
+  async function usingKeychain<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch {
+      // The original error is dropped in case it holds the stored value.
+      throw new SetupError(
+        "The macOS Keychain could not be used. Unlock it, allow access, then try again.",
+      );
+    }
+  }
+
   async function load(): Promise<GoogleConnection | null> {
-    const raw = await secrets.get(CONNECTION_NAME);
+    const raw = await usingKeychain(() => secrets.get(CONNECTION_NAME));
     if (raw === null) return null;
     try {
       return connectionSchema.parse(JSON.parse(raw));
@@ -58,7 +70,9 @@ export function createTokenStore(
   return {
     load,
     save: (connection) =>
-      secrets.set(CONNECTION_NAME, JSON.stringify(connection)),
+      usingKeychain(() =>
+        secrets.set(CONNECTION_NAME, JSON.stringify(connection)),
+      ),
     async clientForSignIn() {
       const fromEnv = clientSchema.safeParse({
         clientId: env.GOOGLE_CLIENT_ID,

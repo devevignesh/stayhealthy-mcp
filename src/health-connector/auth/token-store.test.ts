@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SetupError } from "../../shared/setup-error.js";
 import { createTokenStore, type SecretStore } from "./token-store.js";
 
 function memorySecrets(): SecretStore & { values: Map<string, string> } {
@@ -73,5 +74,19 @@ describe("createTokenStore", () => {
     });
 
     expect(await store.clientForSignIn()).toBeNull();
+  });
+
+  it("explains a Keychain failure without the original error", async () => {
+    const locked = () => {
+      throw new Error("refresh-1");
+    };
+    const store = createTokenStore({ get: locked, set: locked }, {});
+
+    for (const attempt of [store.load(), store.save(CONNECTION)]) {
+      const error = await attempt.catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SetupError);
+      expect(String(error)).toContain("macOS Keychain could not be used");
+      expect(String(error)).not.toContain("refresh-1");
+    }
   });
 });
