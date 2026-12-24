@@ -14,8 +14,25 @@ describe("topics", () => {
     ["EAT MORE PROTEIN", ["nutrition"]],
     ["A sidewalk in Cheater county", []],
     ["", []],
+    ["Aim for 8k–10k steps/day.", ["walking"]],
+    ["Which of these 5 steps will you try?", []],
+    ["Call a doctor about difficulty walking.", []],
+    ["He felt mild imbalance while walking.", []],
+    ["Will she be able to walk normally?", []],
+    ["Doctors need years of training in diagnosis.", []],
+    ["Strength training twice a week.", ["exercise"]],
+    ["High blood sugar harms vessels.", []],
+    ["Eat less sugar to lower blood sugar.", ["nutrition"]],
+    ["The injection lowers tau protein.", []],
   ])("labels %j", (text, topics) => {
-    expect(topicsIn(text)).toEqual(topics);
+    expect(topicsIn(null, text)).toEqual(topics);
+  });
+
+  it("needs a second mention in long text, unless the title names the topic", () => {
+    const filler = "Unrelated words. ".repeat(100);
+    expect(topicsIn(null, `${filler} Sleep.`)).toEqual([]);
+    expect(topicsIn(null, `Sleep. ${filler} Sleep.`)).toEqual(["sleep"]);
+    expect(topicsIn("Better sleep", filler)).toEqual(["sleep"]);
   });
 });
 
@@ -88,7 +105,7 @@ describe("labels on stored items", () => {
   it("returns labels from the title and the whole text", () => {
     t.save("S", {
       title: "Sleep over 60",
-      text: `Walk. ${"filler ".repeat(1000)} asthma`,
+      text: `Walk. ${"filler ".repeat(1000)} Walk. asthma`,
     });
     expect(t.advice.search({ text: "walk" }, "cli").items[0]).toMatchObject({
       truncated: true,

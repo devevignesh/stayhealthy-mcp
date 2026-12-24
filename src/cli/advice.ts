@@ -92,10 +92,13 @@ function search(
     return 1;
   }
   if (results.items.length === 0) {
-    io.out("No matches. Every word you type must appear in the advice.");
+    io.out("No matches.");
     return 0;
   }
 
+  if (!results.matchedAllWords) {
+    io.out("Nothing has every word. These have some of them.");
+  }
   const total = results.matchesBySource.reduce(
     (n, { matches }) => n + matches,
     0,

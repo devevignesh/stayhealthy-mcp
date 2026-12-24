@@ -63,6 +63,11 @@ const listSchema = z.object({
 
 const searchSchema = z.object({
   items: z.array(itemSchema).describe("Best match first."),
+  matched_all_words: z
+    .boolean()
+    .describe(
+      "False when no item had every word, so these have only some of them and may be about something else.",
+    ),
   matches_by_source: z
     .array(z.object({ source: z.string(), matches: z.int() }))
     .describe("Counts every match, including those beyond the limit."),
@@ -117,7 +122,7 @@ export function registerAdviceTools(server: McpServer, deps: ServerDeps): void {
           .max(500)
           .optional()
           .describe(
-            "Words to find. An item must contain all of them, so use one to three. Leave out to browse.",
+            "Words to find. Use one to three. Items with all of them are returned, or items with some if none has all. Leave out to browse.",
           ),
         topic: z.enum(TOPICS).optional(),
         sources: z
@@ -135,6 +140,7 @@ export function registerAdviceTools(server: McpServer, deps: ServerDeps): void {
         const results = advice.search(query, "ai");
         const value: z.infer<typeof searchSchema> = {
           items: results.items.map(toItem),
+          matched_all_words: results.matchedAllWords,
           matches_by_source: results.matchesBySource,
           unknown_sources: results.unknownSources,
           sources_without_ai_access: results.sourcesWithoutAccess,

@@ -556,7 +556,7 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
           "type": "array",
         },
         "text": {
-          "description": "Words to find. An item must contain all of them, so use one to three. Leave out to browse.",
+          "description": "Words to find. Use one to three. Items with all of them are returned, or items with some if none has all. Leave out to browse.",
           "maxLength": 500,
           "type": "string",
         },
@@ -685,6 +685,10 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
           },
           "type": "array",
         },
+        "matched_all_words": {
+          "description": "False when no item had every word, so these have only some of them and may be about something else.",
+          "type": "boolean",
+        },
         "matches_by_source": {
           "description": "Counts every match, including those beyond the limit.",
           "items": {
@@ -727,6 +731,7 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
       },
       "required": [
         "items",
+        "matched_all_words",
         "matches_by_source",
         "unknown_sources",
         "sources_without_ai_access",

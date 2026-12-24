@@ -2,16 +2,16 @@ export const TOPICS = ["walking", "exercise", "sleep", "nutrition"] as const;
 export type Topic = (typeof TOPICS)[number];
 
 /** Raise this whenever a topic rule changes, so stored topics are redone. */
-export const TOPIC_RULES_VERSION = 1;
+export const TOPIC_RULES_VERSION = 2;
 
-const words = (list: string) => new RegExp(`\\b(?:${list})\\b`, "i");
+const words = (list: string) => new RegExp(`\\b(?:${list})\\b`, "gi");
 
 const TOPIC_RULES: Record<Topic, RegExp> = {
   walking: words(
-    "walk(?:s|ed|er|ers|ing)?|strolls?|strolling|hik(?:e|es|ing)|treadmills?|pedometers?|step counts?|daily steps|[\\d,]*\\d(?:k|,000)? steps|steps (?:a|per|each|every) day",
+    "walk(?:s|ed|er|ers|ing)?|strolls?|strolling|hik(?:e|es|ing)|treadmills?|pedometers?|step counts?|daily steps|(?:\\d+(?:\\.\\d+)?k|\\d{1,3},\\d{3}|\\d{3,}) steps|steps(?: (?:a|per|each|every) |/)day",
   ),
   exercise: words(
-    "exercis(?:e|es|ed|ing)|workouts?|work(?:ing)? out|training|cardio|aerobics?|gym|jog(?:s|ging)?|running|cycling|swimming|yoga|pilates|squats?|push-?ups?|physical activity|weight ?lifting|stretching",
+    "exercis(?:e|es|ed|ing)|workouts?|work(?:ing)? out|(?:strength|resistance|weight|endurance|interval|circuit|cross|aerobic|cardio)[- ]training|training (?:sessions?|plans?|runs?)|cardio|aerobics?|gym|jog(?:s|ging)?|running|cycling|swimming|yoga|pilates|squats?|push-?ups?|physical activity|weight ?lifting|stretching",
   ),
   sleep: words(
     "sleep(?:s|ing|y)?|slept|asleep|naps?|napping|bedtime|insomnia|melatonin|circadian",
@@ -21,9 +21,28 @@ const TOPIC_RULES: Record<Topic, RegExp> = {
   ),
 };
 
+/** Topic words used about something else, such as a symptom or a blood test. */
+const NOT_TOPICS = words(
+  [
+    "(?:difficulty|trouble|problems?|unable|inability|able|attempts?|attempting|struggl(?:es?|ing)) (?:with |in |to )?walk(?:ing)?",
+    "(?:imbalance|unsteady|unsteadiness|dizziness|dizzy) (?:while|when) walking",
+    "blood sugar",
+    "(?:tau|amyloid|c-reactive) protein",
+  ].join("|"),
+);
+
+/** In longer text, a topic named only once is usually a passing mention. */
+const LONG_TEXT = 1000;
+
 /** Only a filter. An item without a topic can still be found. */
-export function topicsIn(text: string): Topic[] {
-  return TOPICS.filter((topic) => TOPIC_RULES[topic].test(text));
+export function topicsIn(title: string | null, text: string): Topic[] {
+  const mentions = (part: string, topic: Topic) =>
+    part.replace(NOT_TOPICS, " ").match(TOPIC_RULES[topic])?.length ?? 0;
+  const needed = text.length > LONG_TEXT ? 2 : 1;
+  return TOPICS.filter(
+    (topic) =>
+      mentions(title ?? "", topic) > 0 || mentions(text, topic) >= needed,
+  );
 }
 
 const AGE = String.raw`(?:1[01]\d|120|[1-9]\d?)`;

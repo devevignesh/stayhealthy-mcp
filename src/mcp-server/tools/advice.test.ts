@@ -88,6 +88,7 @@ describe("search_health_advice", () => {
         { source: "A", matches: 1 },
         { source: "B", matches: 1 },
       ],
+      matched_all_words: true,
       unknown_sources: [],
       sources_without_ai_access: 0,
       notice: NOTICE,

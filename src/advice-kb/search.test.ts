@@ -97,7 +97,6 @@ describe("search", () => {
   it.each([
     '"',
     'walk"',
-    "walk OR sleep",
     "title:walk",
     "walk*",
     "-walk",
@@ -109,6 +108,50 @@ describe("search", () => {
   ])("treats %j as plain words", (text) => {
     t.save("S", { text: "sleep" });
     expect(texts({ text })).toEqual([]);
+  });
+
+  it("falls back to items with some of the words, most words first", () => {
+    t.save(
+      "S",
+      { text: "dinner dinner dinner" },
+      {
+        text: "A long note about many other things, and a walk before dinner.",
+      },
+      { text: "breathe" },
+    );
+    const results = t.advice.search({ text: "walking dinner naps" }, "cli");
+    expect(results.matchedAllWords).toBe(false);
+    expect(results.items.map(({ text }) => text)).toEqual([
+      "A long note about many other things, and a walk before dinner.",
+      "dinner dinner dinner",
+    ]);
+    expect(results.matchesBySource).toEqual([{ source: "S", matches: 2 }]);
+  });
+
+  it("returns only items with every word when there are any", () => {
+    t.save("S", { text: "walk after dinner" }, { text: "walk" });
+    const results = t.advice.search({ text: "walk dinner" }, "cli");
+    expect(results.matchedAllWords).toBe(true);
+    expect(results.items).toHaveLength(1);
+  });
+
+  it("ignores common words such as those in a question", () => {
+    t.save("S", { text: "Walk daily." }, { text: "How much should I pay?" });
+    expect(texts({ text: "How much should I walk?" })).toEqual(["Walk daily."]);
+    expect(texts({ text: "how much" })).toEqual(["How much should I pay?"]);
+  });
+
+  it("handles a query with very many words", () => {
+    t.save("S", { text: "walk" });
+    const text = Array.from({ length: 2000 }, (_, i) => `w${i}`).join(" ");
+    expect(texts({ text: `${text} walk` })).toEqual(["walk"]);
+  });
+
+  it("applies filters and access to partial matches too", () => {
+    t.save("A", { text: "walk" });
+    t.save("B", { text: "dinner" });
+    expect(texts({ text: "walk dinner", sources: ["B"] })).toEqual(["dinner"]);
+    expect(t.advice.search({ text: "walk dinner" }, "ai").items).toEqual([]);
   });
 
   it("finds nothing for text without words", () => {

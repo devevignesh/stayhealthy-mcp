@@ -84,6 +84,7 @@ Plain keyword and pattern rules add labels. They never change the text.
 | `age_mentions` | Exact phrases that look like ages, such as "over 60" or "aged 40-50" |
 | `clinical_terms` | Exact words that name a disease, symptom or medication |
 
+- In text over 1,000 characters, a topic needs two mentions or one in the title, because a single mention is usually in passing. Symptoms and tests such as "difficulty walking" and "blood sugar" do not count.
 - Topics filter search but never exclude items from it. Items without a topic are still searchable.
 - `age_mentions` and `clinical_terms` are worked out when an item is read and are not stored. They describe words in the text, not the author's health.
 - Labels can miss things or match wrongly. Results describe them as automatic hints.
@@ -92,6 +93,7 @@ Plain keyword and pattern rules add labels. They never change the text.
 ### Search
 
 - SQLite full-text search covers title and text, best match first and newest first on ties. Undated items come last in a tie.
+- An item must have every word, ignoring common ones such as "how" and "the". If none does, items with some of the words are returned, most words first, and `matchedAllWords` is false.
 - `advice search [text] [--source <name>] [--topic <topic>]` prints results in the terminal. `--source` can be repeated.
 - Results include the number of matches per source, so one large source cannot hide that others also matched.
 - Items up to 4,000 characters are returned in full. Longer ones return a matching excerpt marked `truncated: true`, and `getAdvice` returns the full text.

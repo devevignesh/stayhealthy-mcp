@@ -67,7 +67,7 @@ Only `id` and `documents` are required. Keep each `id` the same when you edit th
 | Leave a source out of search, or bring it back | `npm run cli -- source disable <name>` or `enable` |
 | Leave out one item, or bring it back | `npm run cli -- advice hide <advice-id>` or `unhide` |
 
-- Search finds items that contain every word you type. In languages written without spaces, such as Chinese, it often misses words inside a sentence.
+- Search finds items that contain every word you type, ignoring common ones such as "how" and "the". If there are none, it shows items with some of the words and says so. In languages written without spaces, such as Chinese, it often misses words inside a sentence.
 - Topics, ages and clinical words are automatic hints and can be wrong or incomplete.
 - Only add text you have the right to use.
 

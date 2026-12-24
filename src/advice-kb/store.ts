@@ -218,7 +218,7 @@ function saveTopics(
   text: string,
 ): void {
   db.delete(documentLabels).where(eq(documentLabels.groupId, groupId)).run();
-  for (const topic of topicsIn(labelledText(title, text))) {
+  for (const topic of topicsIn(title, text)) {
     db.insert(documentLabels).values({ groupId, topic }).run();
   }
   db.update(documentGroups)

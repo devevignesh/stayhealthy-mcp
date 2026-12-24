@@ -50,6 +50,8 @@ export interface AdviceItem {
 export interface AdviceResults {
   /** Best match first. */
   items: AdviceItem[];
+  /** False when no item had every word, so these have only some of them. */
+  matchedAllWords: boolean;
   /** Counts every match, including those beyond the limit. */
   matchesBySource: { source: string; matches: number }[];
   /** Names in the query that match no readable source. */
@@ -75,32 +77,52 @@ export function searchAdvice(
   const names = query.sources?.length
     ? query.sources.map(normalizeName)
     : undefined;
-  const match = toMatch(query.text ?? "");
-  const matching = and(
-    isVisible(audience),
-    names && inArray(sources.name, names),
-    query.topic && hasTopic(query.topic),
-    match === null ? undefined : sql`documents_fts match ${match}`,
-  );
-  const from = sql`from documents_fts
-    join ${documentGroups} on ${documentGroups.id} = documents_fts.rowid
-    join ${sources} on ${sources.id} = ${documentGroups.sourceId}
-    where ${matching}`;
-  const best = match === null ? sql`` : sql`bm25(documents_fts),`;
+  const words = toWords(query.text ?? "");
   const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
 
-  const ids = db.all<{ id: number }>(
-    sql`select ${documentGroups.id} as id ${from}
-      order by ${best} julianday(${documentGroups.publishedAt}) desc nulls last,
-        ${documentGroups.id} desc
-      limit ${limit}`,
-  );
+  const find = (match: string | null, order: SQL) => {
+    const matching = and(
+      isVisible(audience),
+      names && inArray(sources.name, names),
+      query.topic && hasTopic(query.topic),
+      match === null ? undefined : sql`documents_fts match ${match}`,
+    );
+    const from = sql`from documents_fts
+      join ${documentGroups} on ${documentGroups.id} = documents_fts.rowid
+      join ${sources} on ${sources.id} = ${documentGroups.sourceId}
+      where ${matching}`;
+    const ids = db.all<{ id: number }>(
+      sql`select ${documentGroups.id} as id ${from}
+        order by ${order} julianday(${documentGroups.publishedAt}) desc nulls last,
+          ${documentGroups.id} desc
+        limit ${limit}`,
+    );
+    return { match, from, ids };
+  };
+
+  let found =
+    words === null
+      ? find(null, sql``)
+      : find(words.join(" "), sql`bm25(documents_fts),`);
+  let matchedAllWords = true;
+  if (found.ids.length === 0 && words !== null && words.length > 1) {
+    const some = find(
+      words.join(" OR "),
+      sql`${countWords(words)} desc, bm25(documents_fts),`,
+    );
+    if (some.ids.length > 0) {
+      found = some;
+      matchedAllWords = false;
+    }
+  }
+  const { match, from, ids } = found;
   const { enabled, readable } = countSources(db);
   return {
     items: ids.flatMap(({ id }) => {
       const item = readItem(db, eq(documentGroups.id, id), audience);
       return item ? [shorten(db, item, match)] : [];
     }),
+    matchedAllWords,
     matchesBySource: db.all(
       sql`select ${sources.name} as source, count(*) as matches ${from}
         group by ${sources.id} order by matches desc, source`,
@@ -185,18 +207,37 @@ function cut(text: string, length: number): string {
   return `${text.slice(0, length).replace(/[\ud800-\udbff]$/, "")}…`;
 }
 
+/** How many of the words an item has. */
+const countWords = (words: readonly string[]) =>
+  sql`(select count(*) from json_each(${JSON.stringify(words)}) as word
+    where exists (select 1 from documents_fts as f
+      where f.documents_fts match word.value and f.rowid = documents_fts.rowid))`;
+
+/** Words that say nothing about the subject, such as those in a question. */
+const COMMON_WORDS = new Set(
+  "a about an and are as at be by can could do does for from how i if in is it me much many my of on or should that the their there this to was what when which will with would you your".split(
+    " ",
+  ),
+);
+
 /**
- * Turns typed text into a search for items with all of its words. Each word is
- * quoted, so nothing typed is read as search syntax. Null means everything.
+ * The words to search for. Each is quoted, so nothing typed is read as search
+ * syntax. Null means everything.
  */
-function toMatch(text: string): string | null {
-  const words = text.split(/[\s\p{Cc}]+/u).filter((word) => word !== "");
-  if (words.length === 0) return null;
-  const quoted = words
-    .filter((word) => /[\p{L}\p{N}]/u.test(word))
-    .map((word) => `"${word.replaceAll('"', '""')}"`);
+function toWords(text: string): string[] | null {
+  const typed = text.split(/[\s\p{Cc}]+/u).filter((word) => word !== "");
+  if (typed.length === 0) return null;
+  const words = typed
+    .map((word) => ({ word, plain: word.replace(/[^\p{L}\p{N}]/gu, "") }))
+    .filter(({ plain }) => plain !== "");
+  const useful = words.filter(
+    ({ plain }) => !COMMON_WORDS.has(plain.toLowerCase()),
+  );
+  const quoted = (useful.length > 0 ? useful : words).map(
+    ({ word }) => `"${word.replaceAll('"', '""')}"`,
+  );
   // An empty phrase matches nothing, as text such as "?!" should.
-  return quoted.length > 0 ? quoted.join(" ") : '""';
+  return quoted.length > 0 ? [...new Set(quoted)] : ['""'];
 }
 
 function unknownSources(
