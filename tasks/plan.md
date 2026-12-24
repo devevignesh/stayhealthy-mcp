@@ -1,269 +1,189 @@
-# Implementation Plan: health-connector
+# Implementation Plan: advice-kb
 
-Source spec: [spec/SPEC-health-connector.md](../spec/SPEC-health-connector.md), with the shell and health tools from [spec/SPEC-mcp-server.md](../spec/SPEC-mcp-server.md). Shared rules: [spec/capability-map.md](../spec/capability-map.md).
+Source spec: [spec/SPEC-advice-kb.md](../spec/SPEC-advice-kb.md), with [spec/SPEC-delta-optional-tracker.md](../spec/SPEC-delta-optional-tracker.md) and the three advice tools from [spec/SPEC-mcp-server.md](../spec/SPEC-mcp-server.md). Shared rules: [spec/capability-map.md](../spec/capability-map.md).
 
-Checklist: [todo.md](todo.md)
+Checklist: [todo.md](todo.md). Status: approved 2026-12-24.
 
 ## Overview
 
-Build the first working slice of StayHealthy: sign in to Google Health, sync the Fitbit Air's steps, active minutes and sleep to a local database, and let Claude Desktop read summaries after consent.
-
-`advice-kb`, `goal-engine` and their MCP tools are planned separately, after this module is proven on the real device.
+Let anyone add their own Markdown, text or JSON advice files, search them, and choose which ones Claude can read. No tracker, X account, network access or new dependency is needed. `x-source` and `goal-engine` are planned separately.
 
 ## Dependency Graph
 
 ```text
-T1 project setup
- └─ T2 Google sign-in ── Checkpoint A (real account)
-     └─ T3 database and consent
-         ├─ T4 MCP shell ─────────────┐
-         └─ T5 API client, devices ───┴─ T6 device tool ── Checkpoint B
-             └─ T7 step sync ─ T8 cached reads
-                 ├─ T9 active minutes ─ T10 activity tool ── Checkpoint C
-                 └─ T11 sleep sync ─ T12 sleep tool
-                     └─ T13 disconnect ─ T14 delete all ─ T15 final checks ── Checkpoint D
+T16 storage that really deletes
+ └─ T17 add and list text files
+     └─ T18 search ── Checkpoint E (you try your own file)
+         ├─ T19 JSON files
+         │   └─ T20 sync
+         ├─ T21 topics and labels
+         ├─ T22 disable, hide, remove
+         └─ T23 AI access
+             └─ T24 advice tools (also needs T21, T22)
+                 └─ T25 optional tracker status
+                     └─ T26 final checks (needs all) ── Checkpoint F
 ```
 
-T4 and T5 can run in parallel after T3. T9–T10 and T11–T12 can run in parallel after T8, but their database migrations must be merged one at a time.
+Built in number order.
 
 ## Architecture Decisions
 
-- **Prove sign-in first.** Desktop OAuth with Health scopes is the biggest unknown, so T2 tests it before anything depends on it.
-- **CLI before MCP for each data type.** Real data is checked in the terminal before an AI client sees it.
-- **One consent gate.** A shared wrapper checks consent before a personal-data tool runs. No tool does its own check.
-- **Injected dependencies.** `fetch`, clock, Keychain and browser opener are passed in, so `npm test` stays offline.
-- **Local day boundaries use the Mac's time zone.** Travel across time zones can shift a day's status; this is documented, not solved, in V1.
-- **A missing day and an unset rollup are treated alike.** Both mean Google returned no value. Only an explicit zero is recorded as zero.
+- **Deletion comes first.** In a scratch database, deleted text was still readable in the database file afterwards, even after a checkpoint. It was gone with SQLite's `secure_delete`, the search index's own `secure-delete` option and a log checkpoint. T16 turns on all three.
+- **One place decides what is visible.** Search, topics, sources and `getAdvice` share one filter for disabled, hidden and AI access. Callers must say whether they are `cli` or `ai`, so an MCP tool cannot forget the check.
+- **AI access is checked before and after a read**, like health consent today, so turning it off mid-request still works.
+- **Importers do not touch tables.** Files go through `saveBatch`, the same function `x-source` will use.
+- **Typed text is never search syntax.** Words are quoted before they reach SQLite.
+- **The migration only adds tables.** Existing sign-ins, consent and health data stay. There is no down migration, as with earlier ones.
 
 ## Tasks
 
-Every task also requires `npm run typecheck`, `npm run lint` and `npm test` to pass.
+Every task also requires `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` to pass, and gets its own commit. Tests are offline and use invented text.
 
-### Phase 1: Prove access
+### Phase 5: Add and search
 
-#### T1: Project setup
-
-A runnable, tested TypeScript package.
+#### T16: Storage that really deletes
 
 - **Acceptance**
-  - `npm run cli -- --help` prints usage, and an unknown command exits with a non-zero code.
-  - Every offline script for this stage in the capability map runs. `mcp`, `test:live` and `db:generate` arrive with T4, T15 and T3.
-  - `.gitignore` covers build output, `.env*` and local databases.
-- **Verify:** `npm ci && npm run build && npm run typecheck && npm run lint && npm test`
+  - A migration adds the six advice tables. Upgrading a database with consent and health rows keeps them.
+  - `data delete-all` works with a filled search index. Today it fails.
+  - Text deleted from a table and the index is no longer found in the bytes of the database or its log.
+- **Verify:** `npm test -- src/db src/cli/data.test.ts`
 - **Depends on:** none
-- **Files:** `package.json`, TypeScript, Biome and Vitest configs, `.gitignore`, `src/cli/index.ts` and its test, `src/shared/result.ts`
-- **Size:** M (mostly small config files)
-
-#### T2: Sign in to Google Health
-
-`cli auth google` shows the disclosure, completes sign-in, stores tokens and confirms the linked account.
-
-- **Acceptance**
-  - The browser opens only after the user types `yes`. PKCE and `state` are used, and the callback listens on `127.0.0.1` only and closes after success, error or timeout.
-  - Tokens are saved only in the Keychain. The granted scopes are recorded, including when some are declined.
-  - Success is confirmed with `GET /v4/users/me/identity`. Unlinked accounts and denied sign-ins get distinct messages.
-- **Verify:** `npm test -- src/health-connector/auth`, then sign in with the real account
-- **Depends on:** T1, and your Google Cloud setup below
-- **Files:** `src/health-connector/auth/oauth.ts`, `auth/oauth.test.ts`, `auth/token-store.ts`, `src/cli/auth.ts`
+- **Files:** `src/db/schema.ts`, `src/db/connection.ts`, its test, `src/cli/data.test.ts` (plus migration)
 - **Size:** M
 
-#### Checkpoint A: real account
-
-- [x] Sign-in works with your Google account and a Desktop client. If Google rejects it, switch to the Web client fallback and update the spec before T3.
-- [x] Token refresh works without another sign-in. (`auth google` refreshes once before it reports success.)
-- [ ] Check whether the app can move to "In production" unverified, and record the answer in the capability map. (Moved to Checkpoint D: you will do this after the build.)
-
-### Phase 2: Device status in Claude
-
-#### T3: Database and consent
+#### T17: Add and list text files
 
 - **Acceptance**
-  - The database is created with mode `0600` in a `0700` directory, uses WAL and a busy timeout, and migrates on open.
-  - `cli consent ai grant`, `revoke` and `status` work. Consent is off by default, and granting requires typing `yes`.
-  - Every AI consent change, and the Google disclosure accepted in T2's flow, is recorded with time and text version.
-- **Verify:** `npm test -- src/db src/health-connector/consent`
-- **Depends on:** T2
-- **Files:** `src/db/connection.ts`, `src/db/schema.ts`, `src/health-connector/consent.ts`, its test, `src/cli/consent.ts` (plus the generated migration)
+  - `source add file` imports `.md` and `.txt` with `--name`, `--author` and `--url`. Stored text equals the file's text.
+  - Folders, other file types, bad UTF-8, files over 10 MB, items over 50,000 characters and used names are refused, and nothing is saved.
+  - `source list` shows each source, with a missing author as "not given" and AI access off.
+- **Verify:** `npm test -- src/advice-kb src/cli/source.test.ts`
+- **Depends on:** T16
+- **Files:** `src/advice-kb/store.ts`, `src/advice-kb/file-import.ts`, `src/advice-kb/index.ts`, `src/cli/source.ts`, `src/cli/index.ts` (plus tests)
 - **Size:** M
 
-#### T4: MCP shell with `get_connection_status`
+#### T18: Search
 
 - **Acceptance**
-  - The built server starts over stdio without credentials and returns the correct next setup command for each state.
-  - Stdout carries only protocol messages. Logs on stderr hold tool name, duration and result code only.
-  - `cli mcp config` prints valid JSON with absolute paths and edits nothing.
-- **Verify:** `npm run build && npm test -- tests/integration/mcp-stdio.test.ts`
-- **Depends on:** T3
-- **Files:** `src/mcp-server/index.ts`, `src/mcp-server/server.ts`, `src/mcp-server/tools/connection-status.ts`, `src/cli/mcp.ts`, `tests/integration/mcp-stdio.test.ts`
+  - `advice search` finds items across sources, best match first, then newest, then undated. `--source` narrows it and can be repeated.
+  - Results show origin, attribution, matches per source and marked excerpts for long items.
+  - Quotes and search operators are safe to type. Terminal control characters in imported text are made visible.
+- **Verify:** `npm test -- src/advice-kb/search.test.ts src/cli/advice.test.ts`
+- **Depends on:** T17
+- **Files:** `src/advice-kb/search.ts`, its test, `src/cli/advice.ts`, its test, `src/cli/printable.ts`
 - **Size:** M
 
-#### T5: Google Health client and `cli devices`
+#### Checkpoint E: your own file
+
+- [ ] You add one real file, and `advice search` finds it with the right text and origin.
+
+This does not pause the build.
+
+### Phase 6: Manage sources
+
+#### T19: JSON files
 
 - **Acceptance**
-  - `cli devices` lists paired devices and last sync times, following all pages.
-  - `429`, `503` and `504` are retried up to 4 times with backoff and jitter. Other failures map to the spec's `HealthError` codes.
-  - Responses are validated, and errors never include tokens or response bodies.
-- **Verify:** `npm test -- src/health-connector/api`, then compare `npm run cli -- devices` with the Google Health app
-- **Depends on:** T3
-- **Files:** `src/health-connector/api/client.ts`, `api/client.test.ts`, `api/devices.ts`, `api/devices.test.ts`, `src/cli/devices.ts`
+  - A valid file imports every entry, with several documents kept in order as one item.
+  - An invalid file saves nothing and names the faulty entry and field. Duplicate IDs are refused.
+- **Verify:** `npm test -- src/advice-kb/json-format.test.ts src/advice-kb/file-import.test.ts`
+- **Depends on:** T18
+- **Files:** `src/advice-kb/json-format.ts`, its test, `src/advice-kb/file-import.ts`, its test
+- **Size:** S
+
+#### T20: Sync
+
+- **Acceptance**
+  - `source sync [name]` updates changed text and the index. An unchanged file changes nothing.
+  - Entries no longer in a JSON file are deleted. A missing or invalid file keeps the stored copy and reports the problem.
+  - One failing source does not stop the others, and the exit code is non-zero.
+- **Verify:** `npm test -- src/advice-kb/sync.test.ts src/cli/source.test.ts`
+- **Depends on:** T19
+- **Files:** `src/advice-kb/sync.ts`, its test, `src/advice-kb/store.ts`, `src/cli/source.ts`, its test
 - **Size:** M
 
-#### T6: Consent gate and `get_device_status`
+#### T21: Topics and labels
 
 - **Acceptance**
-  - With consent off, the tool returns `consent_required`, reads no health data and makes no Google request.
-  - With consent on, it returns devices and last sync times. Revoking consent blocks the next call without a restart.
-  - Expected errors include `code`, a plain message and `next_step`. Unexpected errors return `internal_error` without a stack trace.
+  - Walking, exercise, sleep and nutrition topics come from plain rules. `--topic` filters, and items without a topic stay searchable.
+  - Age and clinical matches return exact words, are not stored, and handle near misses such as "60 minutes".
+  - Topics are recalculated when the rules change.
+- **Verify:** `npm test -- src/advice-kb/labels.test.ts src/advice-kb/search.test.ts`
+- **Depends on:** T18
+- **Files:** `src/advice-kb/labels.ts`, its test, `src/advice-kb/store.ts`, `src/advice-kb/search.ts`, `src/cli/advice.ts`
+- **Size:** M
+
+#### T22: Disable, hide and remove
+
+- **Acceptance**
+  - Disabled sources and hidden items leave every read, and can be restored. Hidden items stay hidden after a sync.
+  - `source remove` needs typed confirmation in an interactive terminal. The text is then gone from the tables, index and file bytes, and other sources are untouched.
+- **Verify:** `npm test -- src/advice-kb/manage.test.ts src/cli/source.test.ts src/cli/advice.test.ts`
+- **Depends on:** T20
+- **Files:** `src/advice-kb/manage.ts`, its test, `src/advice-kb/search.ts`, `src/cli/source.ts`, `src/cli/advice.ts`
+- **Size:** M
+
+### Phase 7: Claude
+
+#### T23: AI access per source
+
+- **Acceptance**
+  - Access is off by default. `source add` offers it, and `source ai-access <name> on|off` changes it. Turning it on needs a typed `yes` in an interactive terminal.
+  - Reads for `ai` leave out other sources and return only their count. Health consent has no effect on this, or the reverse.
+  - Each change is recorded with its time and text version. A new text version turns access off until the user agrees again.
+- **Verify:** `npm test -- src/advice-kb/access.test.ts src/cli/source.test.ts`
+- **Depends on:** T22
+- **Files:** `src/advice-kb/access.ts`, its test, `src/advice-kb/search.ts`, `src/cli/source.ts`, its test
+- **Size:** M
+
+#### T24: Advice tools
+
+- **Acceptance**
+  - `list_advice_sources`, `search_health_advice` and `get_advice` match the spec, including `untrusted_content: true` and "General information, not medical advice."
+  - They work without a Google sign-in. With no readable source they return `no_readable_sources` and the command to run.
+  - A disagreement returns both sources separately. Instructions inside imported text change nothing.
+- **Verify:** `npm test -- src/mcp-server/tools/advice.test.ts`
+- **Depends on:** T21, T23
+- **Files:** `src/mcp-server/tools/advice.ts`, its test, `src/mcp-server/server.ts`, `src/mcp-server/index.ts`, `src/mcp-server/errors.ts` (plus the contract snapshot)
+- **Size:** M
+
+#### T25: Optional tracker status
+
+- **Acceptance**
+  - `get_connection_status` returns the two advice counts and follows the delta spec's table for `next_step`.
+  - Existing fields and all health tools behave as before.
 - **Verify:** `npm test -- src/mcp-server`
-- **Depends on:** T4, T5
-- **Files:** `src/mcp-server/personal-data-tool.ts`, its test, `src/mcp-server/errors.ts`, `src/mcp-server/tools/device-status.ts`, `src/mcp-server/server.ts`
-- **Size:** M
-
-#### Checkpoint B: Claude sees the device
-
-- [x] Claude Desktop connects using the printed config and lists both tools.
-- [x] Claude is refused before consent, and names your Fitbit Air after it.
-- [x] You review before daily health data is added.
-
-### Phase 3: Activity
-
-#### T7: Sync daily steps
-
-- **Acceptance**
-  - `cli sync --days 30` stores steps from `google-wearables` and prints 30 dated entries, each with a status. Running it again creates no duplicates.
-  - Unset and missing values become `not_worn` or `not_synced`, based on the last device sync. An explicit zero stays `recorded`.
-  - Tests cover midnight, daylight-saving changes, multiple devices and an unknown sync time.
-  - The phone's own `MobileTrack` entry is ignored when finding the last wearable sync. Google also reports it as type `TRACKER` (seen on the real account), so type alone is not enough.
-- **Verify:** `npm test -- src/health-connector/daily`, then compare yesterday's total with the Google Health app
-- **Depends on:** T5
-- **Files:** `src/health-connector/api/steps.ts`, `daily/day-status.ts`, `daily/day-status.test.ts`, `daily/sync.ts`, `src/cli/sync.ts` (plus schema and migration)
-- **Size:** M
-
-#### T8: Cached reads
-
-- **Acceptance**
-  - `getDailySteps` returns one entry per requested day, and syncs first only when data is over 15 minutes old or days are missing.
-  - A sync always re-fetches at least the last 7 days.
-  - If Google is unavailable, stored data is returned with `as_of` and `stale: true`. With nothing stored, the error is returned.
-- **Verify:** `npm test -- src/health-connector/daily/read.test.ts`
-- **Depends on:** T7
-- **Files:** `src/health-connector/daily/read.ts`, `daily/read.test.ts`, `daily/sync.ts`, `src/health-connector/index.ts`
-- **Size:** M
-
-#### T9: Add active minutes
-
-- **Acceptance**
-  - `cli sync` also stores active minutes, using the same statuses and cached reads as steps.
-  - A 30-day request is split into ranges of 14 days or less, with no gaps or overlaps.
-  - A failure in one data type does not discard the other.
-- **Verify:** `npm test -- src/health-connector`, then compare one day with the Google Health app
-- **Depends on:** T8
-- **Files:** `src/health-connector/api/active-minutes.ts`, its test, `daily/sync.ts`, `daily/read.ts` (plus schema and migration)
-- **Size:** M
-
-#### T10: `get_activity_summary`
-
-- **Acceptance**
-  - Returns daily steps and active minutes for 1–90 days, with status, date range, `as_of` and `stale`.
-  - Averages use only `recorded` days and state how many days were used. The partial-wear limitation is included.
-  - Cached responses take under 500 ms.
-- **Verify:** `npm test -- src/mcp-server/tools/activity-summary.test.ts`
-- **Depends on:** T6, T9
-- **Files:** `src/mcp-server/tools/activity-summary.ts`, its test, `src/mcp-server/server.ts`
+- **Depends on:** T24
+- **Files:** `src/mcp-server/tools/connection-status.ts`, `src/mcp-server/server.test.ts`, `spec/SPEC-delta-optional-tracker.md`, `spec/SPEC-mcp-server.md` (plus the contract snapshot)
 - **Size:** S
 
-#### Checkpoint C: real activity data
-
-- [x] Yesterday's steps match the Google Health app for the same wearable source.
-- [x] A short walk followed by a device sync increases today's count.
-- [x] Claude correctly summarizes your last 30 days and does not call missing days inactive.
-
-### Phase 4: Sleep and cleanup
-
-#### T11: Sync sleep
+#### T26: Final checks and guide
 
 - **Acceptance**
-  - Sessions are assigned to the local date they ended. Dates without one are `no_record`.
-  - Requests filter on end time and follow all pages of 25.
-  - Naps, sleep across midnight and daylight-saving changes are tested. Several sessions on one date are stored separately and totaled.
-- **Verify:** `npm test -- src/health-connector/api/sleep.test.ts`, then compare last night with the Google Health app
-- **Depends on:** T8
-- **Files:** `src/health-connector/api/sleep.ts`, its test, `daily/sync.ts`, `daily/read.ts` (plus schema and migration)
+  - The contract snapshot covers all 7 tools. The privacy test finds no imported text, source names or search text in logs or errors.
+  - A test adds a file and searches it with networking blocked and no credentials.
+  - The README describes the tracker and files as separate, optional setups, with the JSON format.
+- **Verify:** `npm run test:coverage && npm run build`
+- **Depends on:** T16–T25
+- **Files:** `tests/integration/contract.test.ts`, `tests/integration/privacy.test.ts`, `tests/integration/advice-offline.test.ts`, `README.md`
 - **Size:** M
 
-#### T12: `get_sleep_summary`
+#### Checkpoint F: module complete
 
-- **Acceptance**
-  - Returns nightly duration, average, missing nights, `as_of` and `stale` for 1–90 days.
-  - Missing nights never count as zero sleep.
-  - A declined sleep scope returns `scope_missing`, while activity tools still work.
-- **Verify:** `npm test -- src/mcp-server/tools/sleep-summary.test.ts`
-- **Depends on:** T6, T11
-- **Files:** `src/mcp-server/tools/sleep-summary.ts`, its test, `src/mcp-server/server.ts`
-- **Size:** S
-
-#### T13: Disconnect Google
-
-- **Acceptance**
-  - `cli disconnect google` removes the sign-in and all synced health data. It does not contact Google.
-  - With `--revoke` it also revokes the permission, after a warning and a typed `yes`. If revocation fails, local deletion still completes and the manual revocation link is shown.
-  - Running it while disconnected succeeds with a clear message.
-- **Verify:** `npm test -- src/health-connector/disconnect.test.ts`
-- **Depends on:** T10, T12
-- **Files:** `src/health-connector/disconnect.ts`, its test, `src/cli/disconnect.ts`
-- **Size:** S
-
-#### T14: Delete all local data
-
-- **Acceptance**
-  - `cli data delete-all` requires typed confirmation, then removes StayHealthy's Keychain entries and data directory.
-  - It lists what will be deleted first. It refuses a directory StayHealthy did not create, so a wrong `STAYHEALTHY_HOME` cannot erase other files.
-  - Later modules can register their own Keychain entries for removal.
-- **Verify:** `npm test -- src/cli/data.test.ts` (temporary directories only)
-- **Depends on:** T13
-- **Files:** `src/cli/data.ts`, its test, `src/shared/secrets.ts`, `src/db/connection.ts`
-- **Size:** M
-
-#### T15: Final checks and setup guide
-
-- **Acceptance**
-  - A contract test snapshots all 4 tools, their schemas and annotations.
-  - A test runs every command and tool with marker tokens and health values, and finds none in logs or errors.
-  - `npm run test:live` covers device, steps and sleep reads without printing values. The README covers setup, consent, weekly sign-in and deletion.
-- **Verify:** `npm run test:coverage && npm run build && npm run test:live`
-- **Depends on:** T14
-- **Files:** `tests/integration/contract.test.ts`, `tests/integration/privacy.test.ts`, `tests/live/google-health.test.ts`, `vitest.live.config.ts`, `README.md`
-- **Size:** M
-
-#### Checkpoint D: module complete
-
-- [ ] Every success criterion in the health-connector spec is checked, including a day with the device off.
-- [x] Line coverage is at least 80%. (96.9%)
-- [ ] You try disconnect and sign-in once with the real account.
-- [ ] Try moving the Google app to "In production", and record the answer in the capability map.
-- [ ] You approve before `advice-kb` is planned.
-
-## What You Need to Do
-
-Before T2 can be verified:
-
-1. Create a Google Cloud project and enable the Google Health API.
-2. Set the app to External and Testing, and add your Google account as a test user.
-3. Add the three read scopes: `activity_and_fitness`, `sleep` and `settings`.
-4. Create a **Desktop app** OAuth client and keep its ID and secret ready. Do not paste them into chat or commit them.
-
-Before Checkpoint C, leave the Fitbit Air off for one full day, then sync. This provides the `not_worn` test.
+- [ ] Every advice-kb and delta success criterion is checked.
+- [ ] In Claude, "What do my sources say about walking?" returns your file's text with its origin.
+- [ ] You approve before `x-source` is planned.
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Desktop OAuth client does not work with Health scopes | High | Tested first, in T2. Fallback is a Web client with a `localhost` redirect. |
-| Weekly sign-in while in Testing | Medium | `reauth_required` with a one-command fix. Alternative checked at Checkpoint A. |
-| Google's responses differ from its docs | High | Validate at the boundary and compare with the app at each data step. Fixtures copy the real shape, with invented values. |
-| Totals differ from the app because it includes phone data | Medium | Compare the same wearable source. |
-| MCP SDK 2.x or TypeScript 7 has tooling gaps | Medium | T1 and T4 exercise them early. Any version change is raised with you. |
+| A running Claude server blocks the log checkpoint, so deleted text stays in the log | Medium | The command says so, and the next command finishes it. Tested in T16. |
+| The new tables break an existing database | High | The migration only adds tables, and T16 tests an upgrade with existing rows. |
+| Keyword topics mislabel items | Low | Topics only filter. Everything stays searchable. |
+| Imported text tries to steer Claude | Medium | Marked untrusted. No MCP tool can change a source, setting or goal. |
 
 ## Open Questions
 
-None block T1. Checkpoint A answers the two Google questions in the specs.
+None.

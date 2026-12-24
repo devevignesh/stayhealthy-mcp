@@ -1,12 +1,16 @@
 # Spec: goal-engine — V1
 
+Status: revision approved 2026-12-24. Not built.
+
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
 ## Objective
 
-Combine the user's step baseline with a step target quoted from one of the doctor's posts to propose a gradual 4-week walking goal, then track it after the user approves.
+Combine the user's step baseline with a step target quoted from one source the user chose to propose a gradual 4-week walking goal, then track it after the user approves.
 
-The progression rules below are product defaults, not medical guidance or the doctor's advice. Output must say so.
+The progression rules below are product defaults, not medical guidance or the source's advice. Output must say so.
+
+This module needs both a connected tracker and at least one source. V1 creates walking goals only, even though other topics are searchable.
 
 ## Requirements
 
@@ -24,30 +28,31 @@ The progression rules below are product defaults, not medical guidance or the do
 
 ### Proposal checks
 
-The AI client reads a thread and submits:
+The AI client reads an advice item and submits:
 
 | Input | Meaning |
 |---|---|
-| `thread_id` | The source thread |
-| `target_steps` | The daily steps the post recommends; the lower number if it gives a range |
+| `advice_id` | The one advice item the target comes from. Targets are never averaged or combined across sources. |
+| `target_steps` | The daily steps the text recommends; the lower number if it gives a range |
 | `target_quote` | Exact text containing that number |
-| `age_min`, `age_max`, `age_quote` | The post's age group and its exact text, if it states one |
+| `age_min`, `age_max`, `age_quote` | The text's age group and its exact text, if it states one |
 
 Code refuses the proposal unless:
 
-1. The thread is available and not hidden.
-2. Each quote exactly matches text in the thread.
+1. The item is available, not hidden, and its source is enabled with AI access on.
+2. Each quote exactly matches text within one document of the item.
 3. `target_steps` appears in `target_quote`, allowing forms such as `8,000`, `8000` and `8k`.
 4. `target_steps` is from 1,000 to 20,000.
 5. The user's age is within the submitted age range, if there is one. An age range requires an `age_quote`.
 
-Code adds warnings, which are saved with the proposal and shown at approval:
+Code adds warnings. Their codes are saved with the proposal, and the matching words are found again at approval:
 
-- `age_not_addressed`: the thread has `age_mentions`, but no age range was submitted.
-- `age_not_stated`: the thread has no detected age group.
-- `clinical_terms`: the thread names a disease, symptom or medication.
+- `age_not_addressed`: the item has `age_mentions`, but no age range was submitted.
+- `age_not_stated`: the item has no detected age group.
+- `clinical_terms`: the item names a disease, symptom or medication.
+- `author_unconfirmed`: the item came from a file, so its author is not confirmed.
 
-These checks prove the number is in the post. They cannot prove that the post recommends it, so the user's approval is the final check.
+These checks prove the number is in the text. They cannot prove that the text recommends it or that the advice is sound, so the user's approval is the final check.
 
 ### Weekly targets
 
@@ -66,17 +71,19 @@ Example with a baseline of 4,000 and a target of 8,000:
 
 The proposal states that week 4 is a step toward the target, not the target itself.
 
-A proposal stores the baseline, thread ID, quotes, target, warnings, weekly targets and explanation. It expires after 7 days.
+A proposal stores the baseline, advice ID, source name, quotes, target, warnings, weekly targets and explanation. It expires after 7 days.
 
 ### Goal lifecycle
 
 `proposed` → `active` → `completed` or `cancelled`. A proposal can also become `rejected` or `expired`.
 
-- `cli goals review` shows the calculation, the full original thread and every warning, then asks for approval. It requires an interactive terminal.
+- `cli goals review` shows the calculation, the full original text, its source and author, and every warning, then asks for approval. It requires an interactive terminal.
+- Approval repeats the proposal checks, except AI access. It is refused if the item changed, or its source was disabled or removed, since the proposal.
 - The goal starts the day after approval and lasts 28 days.
 - Only one goal can be active. A second proposal can be saved, but approving it requires cancelling the active goal first.
 - Targets never change after approval. A change needs a new proposal.
-- If the source post is edited, the goal continues with a warning. If it becomes unavailable, its stored quotes are also deleted.
+- If the source text changes or its source is disabled, an active goal continues with a warning. If the text is deleted or its source removed, the goal continues and its stored quotes are deleted.
+- If a source's AI access is turned off, MCP results leave out the goal's quotes and source name. The targets and progress stay.
 - `cli goals cancel` ends an active goal.
 
 ### Progress
@@ -102,7 +109,7 @@ cancelGoal(goalId: string): Result<Goal, GoalError>
 
 `WalkingAssessment` holds the user's age, baseline, data completeness, and whether a goal can be proposed, with reasons if not.
 
-`GoalError` includes `HealthError` plus `profile_incomplete`, `needs_clinician_advice`, `insufficient_data`, `advice_not_found`, `quote_not_found`, `number_not_in_quote`, `target_out_of_range`, `age_not_applicable`, `goal_not_found`, `active_goal_exists` and `invalid_transition`.
+`GoalError` includes `HealthError` plus `profile_incomplete`, `needs_clinician_advice`, `insufficient_data`, `advice_not_found`, `advice_changed`, `quote_not_found`, `number_not_in_quote`, `target_out_of_range`, `age_not_applicable`, `goal_not_found`, `active_goal_exists` and `invalid_transition`.
 
 ## Testing
 
@@ -115,7 +122,9 @@ cancelGoal(goalId: string): Result<Goal, GoalError>
 - [ ] The 4,000 to 8,000 example produces exactly 4,500, 5,000, 5,500 and 6,000.
 - [ ] Days with status `not_worn` or `not_synced` never lower a baseline or count as missed.
 - [ ] A proposal with an altered quote, or a number missing from its quote, is refused.
-- [ ] A user aged 35 is refused when the proposal gives the post's age range as 60 and over. If the range is omitted, the age warning appears at approval.
+- [ ] A user aged 35 is refused when the proposal gives the text's age range as 60 and over. If the range is omitted, the age warning appears at approval.
+- [ ] A proposal quoting two sources, or a quote joined from two documents, is refused.
+- [ ] A proposal cannot be approved after its source is removed or its text changes.
 - [ ] A yes or missing safety answer blocks every proposal.
 - [ ] A proposal has no progress and is not active until approved in the CLI.
 - [ ] The same inputs always give the same proposal.

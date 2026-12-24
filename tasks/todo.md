@@ -1,34 +1,25 @@
-# health-connector checklist
+# advice-kb checklist
 
 Details and acceptance criteria: [plan.md](plan.md)
 
-## Phase 1: Prove access
+## Phase 5: Add and search
 
-- [x] T1: Project setup
-- [x] T2: Sign in to Google Health
-- [x] **Checkpoint A: real account** (the "In production" check moved to Checkpoint D)
+- [ ] **T16** Storage that really deletes
+- [ ] **T17** Add and list text files
+- [ ] **T18** Search
+- [ ] **Checkpoint E: your own file**
 
-## Phase 2: Device status in Claude
+## Phase 6: Manage sources
 
-- [x] T3: Database and consent
-- [x] T4: MCP shell with `get_connection_status`
-- [x] T5: Google Health client and `cli devices`
-- [x] T6: Consent gate and `get_device_status`
-- [x] **Checkpoint B: Claude sees the device**
+- [ ] **T19** JSON files
+- [ ] **T20** Sync
+- [ ] **T21** Topics and labels
+- [ ] **T22** Disable, hide and remove
 
-## Phase 3: Activity
+## Phase 7: Claude
 
-- [x] T7: Sync daily steps
-- [x] T8: Cached reads
-- [x] T9: Add active minutes
-- [x] T10: `get_activity_summary`
-- [x] **Checkpoint C: real activity data**
-
-## Phase 4: Sleep and cleanup
-
-- [x] T11: Sync sleep
-- [x] T12: `get_sleep_summary`
-- [x] T13: Disconnect Google
-- [x] T14: Delete all local data
-- [x] T15: Final checks and setup guide
-- [ ] **Checkpoint D: module complete**
+- [ ] **T23** AI access per source
+- [ ] **T24** Advice tools
+- [ ] **T25** Optional tracker status
+- [ ] **T26** Final checks and guide
+- [ ] **Checkpoint F: module complete**

@@ -1,47 +1,57 @@
 # Spec: mcp-server — V1
 
+Status: revision approved 2026-12-24. The first four tools are built. The change to `get_connection_status` is in [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md).
+
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
 ## Objective
 
-Give Claude Desktop, and other local MCP clients, a small set of tools for reading health summaries, finding cited advice, and proposing and tracking walking goals.
+Give Claude Desktop, and other local MCP clients, a small set of tools for reading health summaries, finding cited advice from sources the user chose, and proposing and tracking walking goals.
 
 ## Requirements
 
 ### Tools
 
-| Tool | Input | Returns | AI consent |
+| Tool | Input | Returns | Health consent |
 |---|---|---|---|
 | `get_connection_status` | none | Connected, consent and profile-complete flags, and the next setup command | No |
 | `get_device_status` | none | Devices and last sync time | Yes |
 | `get_activity_summary` | `days` (1–90, default 30) | Daily steps and active minutes with status, averages, completeness | Yes |
 | `get_sleep_summary` | `days` (1–90, default 30) | Nightly duration, average, missing nights | Yes |
-| `list_advice_topics` | none | Topics with thread counts | No |
-| `search_health_advice` | `text`, `topic`, `limit` | Matching original threads with links and labels | No |
-| `get_advice` | `thread_id` | One full original thread with links and labels | No |
+| `list_advice_sources` | none | Readable sources with type, author, item count and topics, plus a count of sources without AI access | No |
+| `search_health_advice` | `text`, `topic`, `sources`, `limit` | Matching original items or marked excerpts, with origin and labels, and match counts per source | No |
+| `get_advice` | `advice_id` | One full original item with origin and labels | No |
 | `assess_walking` | none | Age, baseline, and whether a goal can be proposed | Yes |
-| `create_goal_proposal` | `thread_id`, `target_steps`, `target_quote`, optional `age_min`, `age_max`, `age_quote` | Saved proposal, warnings, and the CLI command to review it | Yes |
+| `create_goal_proposal` | `advice_id`, `target_steps`, `target_quote`, optional `age_min`, `age_max`, `age_quote` | Saved proposal, warnings, and the CLI command to review it | Yes |
 | `list_goals` | `status` | Goals and proposals | Yes |
 | `get_goal_progress` | `goal_id` | Daily and weekly progress | Yes |
 
+- "No" for advice tools means health consent is not needed. They still return only sources with AI access on.
 - `create_goal_proposal` is the only tool that saves user-visible state. The others are annotated read-only, though they may refresh the local cache.
 - Repeating a proposal with the same input on the same day returns the existing proposal.
-- There are no tools for approval, consent, sign-in, import or deletion. Such requests are answered with the CLI command to run.
+- There are no tools for approval, consent, sign-in, adding or changing sources, import or deletion. Such requests are answered with the CLI command to run.
 
 ### Responses
 
 - Every tool has a Zod input schema and output schema, and returns structured content plus a short text version.
 - Health results include the date range, `as_of`, `stale` and completeness.
-- Advice results hold `original_text`, `source_url`, `posted_at` and labels. Tool descriptions tell the AI to cite the link, keep its own explanation separate from the doctor's words, and mention stated age groups and precautions.
+- Advice results hold `original_text`, `source`, `author`, `url`, `published_at`, `attribution`, `truncated` and labels. Missing values are `null`.
+- Tool descriptions tell the AI to:
+  - cite the source and its link, if there is one, and keep its own explanation separate from the source's words
+  - present each source separately and point out disagreements, without averaging them or picking a winner silently
+  - read the full item before relying on an excerpt
+  - mention stated age groups and precautions
+  - not describe a source as verified or endorsed by StayHealthy
 - The `create_goal_proposal` description tells the AI to use only general advice, not disease-specific advice, and to submit any stated age group.
 - Goal results mark the weekly progression as a StayHealthy default.
 - Advice and goal results include: "General information, not medical advice."
-- Post text is returned in a field marked `untrusted_content: true`.
+- Imported text, titles and author names are returned in an object marked `untrusted_content: true`.
 - Results contain daily summaries only. They never contain minute-level data, tokens, Google account IDs or birth year.
 
 ### Errors
 
 - Expected errors return `isError: true` with a `code`, plain message and `next_step`.
+- With no readable source, advice tools return `no_readable_sources` and the command to add one or turn on AI access.
 - `consent_required` is checked before any health data is read, and the response contains no health values.
 - Unexpected errors return `internal_error` with a log reference and no stack trace.
 
@@ -59,16 +69,19 @@ Give Claude Desktop, and other local MCP clients, a small set of tools for readi
 - A contract test snapshots tool names, schemas and annotations, so changes are deliberate.
 - One test starts the built server over stdio and checks that stdout carries only protocol messages.
 - A consent test calls every tool marked "Yes" with consent off and confirms that no Google request is made.
+- A source-access test calls every advice and goal tool with AI access off and confirms that no source name or text is returned.
 
 ## Success Criteria
 
 - [ ] Claude Desktop connects with the printed configuration and lists all 11 tools.
-- [ ] "What should I improve about my walking?" leads to an answer with the user's baseline, the original post text, its link and any precautions it states.
+- [ ] With no tracker connected, "What do my sources say about walking?" returns original text with its origin.
+- [ ] When two sources disagree, the answer names both and does not blend them.
+- [ ] "What should I improve about my walking?" leads to an answer with the user's baseline, the original text, its origin and any precautions it states.
 - [ ] "Create a walking goal for me" saves a proposal and tells the user how to approve it. The goal is not active.
 - [ ] "Approve it for me" does not activate the goal through any MCP tool.
 - [ ] Revoking consent blocks the next personal-data call without a restart.
 - [ ] With cached data, each tool responds in under 500 ms.
-- [ ] A search of the logs after a full test run finds no health values or tokens.
+- [ ] A search of the logs after a full test run finds no health values, tokens, imported text or search text.
 
 ## Known Limitation
 
