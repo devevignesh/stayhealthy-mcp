@@ -33,7 +33,10 @@ Commands:
   source add file <path>           Add advice from a file you choose
   source list                      List your advice sources
   source sync [name]               Read your sources' files again
+  source disable|enable <name>     Leave a source out of search, or bring it back
+  source remove <name>             Delete a source and all its text
   advice search [words]            Search your advice sources
+  advice hide|unhide <advice-id>   Leave one item out of search, or bring it back
   disconnect google [--revoke]     Remove the sign-in and synced health data
   data delete-all                  Delete everything StayHealthy stored on this Mac
   mcp config                       Print the Claude Desktop configuration

@@ -25,7 +25,10 @@ export interface SourceSummary {
   author: string | null;
   url: string | null;
   location: string;
+  /** Includes hidden items. */
   items: number;
+  /** The IDs of hidden items. */
+  hidden: string[];
   syncedAt: string;
   enabled: boolean;
   aiAccess: boolean;
@@ -77,8 +80,15 @@ export function addFileSource(
 }
 
 export function listSources(db: AppDatabase): SourceSummary[] {
+  const hidden = db
+    .select({ id: documentGroups.id, sourceId: documentGroups.sourceId })
+    .from(documentGroups)
+    .where(eq(documentGroups.hidden, true))
+    .orderBy(documentGroups.id)
+    .all();
   return db
     .select({
+      id: sources.id,
       name: sources.name,
       type: sources.type,
       author: sources.author,
@@ -93,7 +103,13 @@ export function listSources(db: AppDatabase): SourceSummary[] {
     .groupBy(sources.id)
     .orderBy(sources.name)
     .all()
-    .map((source) => ({ ...source, aiAccess: false }));
+    .map(({ id, ...source }) => ({
+      ...source,
+      hidden: hidden
+        .filter(({ sourceId }) => sourceId === id)
+        .map((item) => String(item.id)),
+      aiAccess: false,
+    }));
 }
 
 export function findSource(
@@ -108,4 +124,15 @@ export function findSource(
   return source
     ? ok(source)
     : adviceError("source_not_found", `No source is named "${name}".`);
+}
+
+export function describeSource(
+  db: AppDatabase,
+  name: string,
+): Result<SourceSummary, AdviceError> {
+  const source = findSource(db, name);
+  if (!source.ok) return source;
+  const summary = listSources(db).find((one) => one.name === source.value.name);
+  if (!summary) throw new Error("The source list is missing a source.");
+  return ok(summary);
 }

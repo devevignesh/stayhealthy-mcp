@@ -47,6 +47,7 @@ describe("text files", () => {
         url: null,
         location: path,
         items: 1,
+        hidden: [],
         syncedAt: "2026-12-24T10:00:00.000Z",
         enabled: true,
         aiAccess: false,

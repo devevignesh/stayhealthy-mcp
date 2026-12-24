@@ -81,6 +81,18 @@ describe("advice search", () => {
     expect(unknown.err).toContain('No enabled source is named "Nope"');
   });
 
+  it("hides an item and brings it back", async () => {
+    t.save("S", { text: "Walk." });
+    const hidden = await run("hide", "1");
+    expect(hidden.code).toBe(0);
+    expect(hidden.out).toContain("advice unhide 1");
+    expect((await run("search", "walk")).out).toContain("No matches");
+    expect((await run("unhide", "1")).code).toBe(0);
+    expect((await run("search", "walk")).out).toContain("1 match");
+    expect((await run("hide", "7")).err).toContain("No advice has the ID 7");
+    expect((await run("hide")).err).toContain("Usage:");
+  });
+
   it.each([[[]], [["nope"]], [["search", "--nope"]]])(
     "shows usage for %j",
     async (args) => {

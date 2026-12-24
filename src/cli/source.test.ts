@@ -1,17 +1,25 @@
 import { rmSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { setUpAdvice } from "../../tests/support/advice.js";
 import type { CliIo } from "./io.js";
 import { runSource } from "./source.js";
 
 const t = setUpAdvice();
 
+let terminal: { interactive: boolean; answer: string };
+beforeEach(() => {
+  terminal = { interactive: false, answer: "" };
+});
+
 async function run(...args: string[]) {
   const out: string[] = [];
   const err: string[] = [];
   const io: CliIo = {
-    interactive: false,
-    ask: async () => "",
+    interactive: terminal.interactive,
+    ask: async (question) => {
+      out.push(question);
+      return terminal.answer;
+    },
     out: (text) => out.push(text),
     err: (text) => err.push(text),
   };
@@ -91,5 +99,44 @@ describe("source sync", () => {
     expect(unknown.code).toBe(1);
     expect(unknown.err).toContain('No source is named "nope"');
     expect((await run("sync", "a", "b")).err).toContain("Usage:");
+  });
+});
+
+describe("source disable, enable and remove", () => {
+  it("disables and enables", async () => {
+    t.save("A", { text: "Walk." });
+    expect((await run("disable", "A")).code).toBe(0);
+    expect((await run("list")).out).toContain("A (disabled)");
+    expect((await run("enable", "A")).code).toBe(0);
+    expect((await run("list")).out).not.toContain("disabled");
+    expect((await run("disable", "nope")).err).toContain("No source is named");
+    expect((await run("disable")).err).toContain("Usage:");
+  });
+
+  it("removes after typed confirmation", async () => {
+    t.save("A", { text: "Walk." }, { text: "Sleep." });
+    terminal = { interactive: true, answer: "remove" };
+    const { code, out } = await run("remove", "A");
+    expect(code).toBe(0);
+    expect(out).toContain('"A" and its 2 items');
+    expect(t.advice.listSources()).toEqual([]);
+  });
+
+  it.each([
+    { interactive: true, answer: "" },
+    { interactive: true, answer: "yes" },
+    { interactive: false, answer: "remove" },
+  ])("keeps the source for %j", async (given) => {
+    t.save("A", { text: "Walk." });
+    terminal = given;
+    expect((await run("remove", "A")).code).toBe(1);
+    expect(t.advice.listSources()).toHaveLength(1);
+  });
+
+  it("explains an unknown name before asking", async () => {
+    terminal = { interactive: true, answer: "remove" };
+    const result = await run("remove", "nope");
+    expect(result.code).toBe(1);
+    expect(result.out).toBe("");
   });
 });

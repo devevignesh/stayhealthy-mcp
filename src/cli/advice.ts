@@ -10,6 +10,8 @@ import { printable, printableLine } from "./printable.js";
 const USAGE = `Usage: npm run cli -- advice <command>
 
   search [words] [--source <name>] [--topic <topic>]
+  hide <advice-id>
+  unhide <advice-id>
 
   --source can be repeated. Topics: ${TOPICS.join(", ")}`;
 
@@ -20,7 +22,30 @@ export async function runAdvice(
 ): Promise<number> {
   const [command, ...rest] = args;
   if (command === "search") return search(rest, io, advice);
+  const [id] = rest;
+  if (id !== undefined && rest.length === 1) {
+    if (command === "hide") return setHidden(id, true, io, advice);
+    if (command === "unhide") return setHidden(id, false, io, advice);
+  }
   return usage(io);
+}
+
+function setHidden(
+  id: string,
+  hidden: boolean,
+  io: CliIo,
+  advice: AdviceBase,
+): number {
+  if (!advice.setHidden(id, hidden)) {
+    io.err(`No advice has the ID ${printableLine(id)}.`);
+    return 1;
+  }
+  io.out(
+    hidden
+      ? `Hidden. Bring it back with: npm run cli -- advice unhide ${id}`
+      : "The advice can be found again.",
+  );
+  return 0;
 }
 
 function usage(io: CliIo): number {

@@ -52,6 +52,10 @@ export interface ImportCounts {
   removed: number;
 }
 
+/** Null for anything that cannot be an item's ID. */
+export const toItemId = (adviceId: string): number | null =>
+  /^[1-9]\d{0,14}$/.test(adviceId) ? Number(adviceId) : null;
+
 class Rollback extends Error {}
 
 /** Undoes every change if the work returns an error or throws. */

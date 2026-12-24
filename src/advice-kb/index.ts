@@ -1,6 +1,12 @@
 import type { AppDatabase } from "../db/connection.js";
+import { removeSource, setEnabled, setHidden } from "./manage.js";
 import { type AdviceQuery, getAdvice, searchAdvice } from "./search.js";
-import { addFileSource, listSources, type NewFileSource } from "./sources.js";
+import {
+  addFileSource,
+  describeSource,
+  listSources,
+  type NewFileSource,
+} from "./sources.js";
 import { refreshTopics } from "./store.js";
 import { syncSources } from "./sync.js";
 
@@ -18,8 +24,15 @@ export function openAdviceBase(db: AppDatabase, now: () => Date) {
   return {
     addFile: (source: NewFileSource) => addFileSource(db, source, now()),
     listSources: () => listSources(db),
+    findSource: (name: string) => describeSource(db, name),
     /** Reads one source again, or every enabled one. */
     sync: (name?: string) => syncSources(db, name, now()),
+    setEnabled: (name: string, enabled: boolean) =>
+      setEnabled(db, name, enabled),
+    /** Deletes the source and all its text. */
+    remove: (name: string) => removeSource(db, name),
+    setHidden: (adviceId: string, hidden: boolean) =>
+      setHidden(db, adviceId, hidden),
     search: (query: AdviceQuery) => searchAdvice(db, query),
     get: (adviceId: string) => getAdvice(db, adviceId),
   };

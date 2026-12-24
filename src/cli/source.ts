@@ -12,7 +12,10 @@ const USAGE = `Usage: npm run cli -- source <command>
 
   add file <path> [--name <name>] [--author <name>] [--url <link>]
   list
-  sync [name]`;
+  sync [name]
+  disable <name>
+  enable <name>
+  remove <name>`;
 
 /** Relative paths start at the given folder. */
 export async function runSource(
@@ -24,7 +27,13 @@ export async function runSource(
   const [command, ...rest] = args;
   if (command === "add") return add(rest, io, advice, folder);
   if (command === "list" && rest.length === 0) return list(io, advice);
-  if (command === "sync" && rest.length <= 1) return sync(rest[0], io, advice);
+  const [name] = rest;
+  if (name !== undefined && rest.length === 1) {
+    if (command === "disable") return setEnabled(name, false, io, advice);
+    if (command === "enable") return setEnabled(name, true, io, advice);
+    if (command === "remove") return remove(name, io, advice);
+  }
+  if (command === "sync" && rest.length <= 1) return sync(name, io, advice);
   return usage(io);
 }
 
@@ -92,6 +101,9 @@ function describe(source: SourceSummary): string {
     `  Type: ${source.type} (${printableLine(source.location)})`,
     `  Author: ${printableLine(source.author ?? "not given")}`,
     `  Items: ${source.items}`,
+    ...(source.hidden.length > 0
+      ? [`  Hidden items: ${source.hidden.join(", ")}`]
+      : []),
     `  Last sync: ${new Date(source.syncedAt).toLocaleString()}`,
     `  AI access: ${source.aiAccess ? "on" : "off"}`,
   ].join("\n");
@@ -117,6 +129,48 @@ function sync(name: string | undefined, io: CliIo, advice: AdviceBase): number {
   }
   if (!erased) io.err(NOT_ERASED);
   return erased && sources.every(({ result }) => result.ok) ? 0 : 1;
+}
+
+function setEnabled(
+  name: string,
+  enabled: boolean,
+  io: CliIo,
+  advice: AdviceBase,
+): number {
+  const changed = advice.setEnabled(name, enabled);
+  if (!changed.ok) return fail(io, changed.error);
+  io.out(
+    enabled
+      ? "Enabled. Its advice can be searched again."
+      : "Disabled. Its advice is left out of every search. Nothing was deleted.",
+  );
+  return 0;
+}
+
+async function remove(
+  name: string,
+  io: CliIo,
+  advice: AdviceBase,
+): Promise<number> {
+  if (!io.interactive) {
+    io.err("Removing a source needs an interactive terminal.");
+    return 1;
+  }
+  const source = advice.findSource(name);
+  if (!source.ok) return fail(io, source.error);
+  io.out(
+    `This permanently deletes "${printableLine(source.value.name)}" and its ${items(source.value.items)} from StayHealthy. Your own file is not touched.`,
+  );
+  if ((await io.ask("\nType remove to continue: ")).trim() !== "remove") {
+    io.err("Nothing changed.");
+    return 1;
+  }
+  const removed = advice.remove(name);
+  if (!removed.ok) return fail(io, removed.error);
+  io.out("Removed.");
+  if (removed.value.erased) return 0;
+  io.err(NOT_ERASED);
+  return 1;
 }
 
 const NOT_ERASED =

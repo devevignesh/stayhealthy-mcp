@@ -8,7 +8,7 @@ import {
   type Topic,
 } from "./labels.js";
 import { normalizeName } from "./sources.js";
-import { labelledText, readText } from "./store.js";
+import { labelledText, readText, toItemId } from "./store.js";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 25;
@@ -108,8 +108,8 @@ export function getAdvice(
   db: AppDatabase,
   adviceId: string,
 ): AdviceItem | null {
-  if (!/^[1-9]\d{0,14}$/.test(adviceId)) return null;
-  return readItem(db, eq(documentGroups.id, Number(adviceId)));
+  const id = toItemId(adviceId);
+  return id === null ? null : readItem(db, eq(documentGroups.id, id));
 }
 
 function readItem(db: AppDatabase, which: SQL): AdviceItem | null {

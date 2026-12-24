@@ -14,7 +14,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 - [x] **T19** JSON files
 - [x] **T20** Sync
 - [x] **T21** Topics and labels
-- [ ] **T22** Disable, hide and remove
+- [x] **T22** Disable, hide and remove
 
 ## Phase 7: Claude
 
