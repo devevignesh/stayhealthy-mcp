@@ -1,6 +1,6 @@
 # Spec: advice-kb — V1
 
-Status: revision approved 2026-12-24. Not built.
+Status: revision approved 2026-12-24. Built, except that `source remove` cannot list goals until `goal-engine` exists.
 
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
@@ -144,15 +144,15 @@ Fixtures are invented. They cover each file type, broken JSON, wrong encodings, 
 
 ## Success Criteria
 
-- [ ] On a new install with no Google or X account, a user adds a Markdown file and finds it with `advice search`. No network request is made.
-- [ ] Returned text is identical to the file's text.
-- [ ] Syncing an unchanged file twice creates no duplicates and changes nothing.
-- [ ] An invalid JSON file saves nothing and reports the faulty entry.
-- [ ] Two sources with different step advice both appear, each with its own author and origin.
-- [ ] With AI access off, no MCP result contains the source's name or text.
-- [ ] Disabled, removed and hidden items never appear in search. After `remove`, their text is gone from the tables and the index.
-- [ ] `data delete-all` works with a populated search index.
-- [ ] Text containing instructions to the AI changes no goal, source or setting.
+- [x] On a new install with no Google or X account, a user adds a Markdown file and finds it with `advice search`. No network request is made.
+- [x] Returned text is identical to the file's text.
+- [x] Syncing an unchanged file twice creates no duplicates and changes nothing.
+- [x] An invalid JSON file saves nothing and reports the faulty entry.
+- [x] Two sources with different step advice both appear, each with its own author and origin.
+- [x] With AI access off, no MCP result contains the source's name or text.
+- [x] Disabled, removed and hidden items never appear in search. After `remove`, their text is gone from the tables and the index.
+- [x] `data delete-all` works with a populated search index.
+- [x] Text containing instructions to the AI changes no goal, source or setting.
 
 ## Open Questions
 

@@ -21,5 +21,5 @@ Details and acceptance criteria: [plan.md](plan.md)
 - [x] **T23** AI access per source
 - [x] **T24** Advice tools
 - [x] **T25** Optional tracker status
-- [ ] **T26** Final checks and guide
+- [x] **T26** Final checks and guide
 - [ ] **Checkpoint F: module complete**

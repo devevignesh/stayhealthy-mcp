@@ -1,6 +1,6 @@
 # Capability Map: StayHealthy V1
 
-Status: revision approved 2026-12-24. `health-connector` is built and keeps its approved spec.
+Status: revision approved 2026-12-24. `health-connector` and `advice-kb` are built.
 
 ## Objective
 
@@ -27,7 +27,7 @@ V1 delivers three use cases:
 | `goal-engine` | Profile, baseline, proposal checks, goal proposals, approval, progress | `health-connector`, `advice-kb` | Yes | [SPEC-goal-engine.md](SPEC-goal-engine.md) |
 | `mcp-server` | stdio MCP tools over the others | `health-connector`, `advice-kb`, `goal-engine` | No | [SPEC-mcp-server.md](SPEC-mcp-server.md) |
 
-**Build order:** `health-connector` (done) → `advice-kb` → `x-source` → `goal-engine`. `goal-engine` does not need `x-source`, so those two can swap. `mcp-server` gains tools as each module lands. One change to shipped behavior is in [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md) and ships with `advice-kb`.
+**Build order:** `health-connector` (done) → `advice-kb` (done) → `x-source` → `goal-engine`. `goal-engine` does not need `x-source`, so those two can swap. `mcp-server` gains tools as each module lands. One change to shipped behavior is in [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md) and ships with `advice-kb`.
 
 Everything below applies to all modules.
 
