@@ -21,14 +21,17 @@ afterEach(async () => {
   for (const close of cleanups.splice(0)) await close();
 });
 
-async function connect(status: () => Promise<ConnectionStatus>) {
+async function connect(
+  status: () => Promise<ConnectionStatus>,
+  sources = { enabled: 0, readable: 0 },
+) {
   const logs: LogEntry[] = [];
   const connector = {
     getConnectionStatus: status,
   } as HealthConnector;
   const server = createServer({
     connector,
-    advice: {} as AdviceBase,
+    advice: { countSources: () => sources } as AdviceBase,
     log: (entry) => logs.push(entry),
     now: () => new Date(),
   });
@@ -42,11 +45,6 @@ async function connect(status: () => Promise<ConnectionStatus>) {
 
 describe("get_connection_status", () => {
   it.each([
-    [
-      "not connected",
-      { googleConnected: false, aiConsent: false },
-      "auth google",
-    ],
     ["no consent", { aiConsent: false }, "consent ai grant"],
     ["a declined scope", { missingFeatures: ["sleep"] }, "auth google"],
   ] as const)("gives the next command when %s", async (_, change, command) => {
@@ -72,6 +70,7 @@ describe("get_connection_status", () => {
       google_connected: true,
       missing_permissions: [],
       ai_consent: true,
+      advice: { enabled_sources: 0, readable_sources: 0 },
       next_step: null,
     });
     expect(logs).toEqual([
@@ -81,6 +80,43 @@ describe("get_connection_status", () => {
         result: "ok",
       },
     ]);
+  });
+
+  describe("without a tracker", () => {
+    const none: ConnectionStatus = {
+      googleConnected: false,
+      missingFeatures: [],
+      aiConsent: false,
+    };
+
+    it("offers a tracker or a source when nothing is set up", async () => {
+      const { call } = await connect(async () => none);
+      const next = JSON.stringify((await call()).structuredContent);
+      expect(next).toContain("auth google");
+      expect(next).toContain("source add file <path>");
+    });
+
+    it("needs nothing more once a source is readable", async () => {
+      const sources = { enabled: 2, readable: 1 };
+      const { call } = await connect(async () => none, sources);
+      const result = await call();
+      expect(result.structuredContent).toEqual({
+        google_connected: false,
+        missing_permissions: [],
+        ai_consent: false,
+        advice: { enabled_sources: 2, readable_sources: 1 },
+        next_step: null,
+      });
+      expect(JSON.stringify(result.content)).toContain("optional");
+    });
+
+    it("explains AI access when no source is readable", async () => {
+      const sources = { enabled: 1, readable: 0 };
+      const { call } = await connect(async () => none, sources);
+      const next = JSON.stringify((await call()).structuredContent);
+      expect(next).toContain("source ai-access <name> on");
+      expect(next).not.toContain("auth google");
+    });
   });
 
   it("explains a setup problem", async () => {

@@ -8,7 +8,7 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "Checks whether StayHealthy is set up. Returns no health data. If next_step is set, give the user that command to run in their own terminal. Do not run it for them: sign-in and consent are theirs to give.",
+    "description": "Checks whether StayHealthy is set up. Returns no health data or source names. A health tracker and advice sources are both optional, and each works without the other. If next_step is set, give the user that command to run in their own terminal. Do not run it for them: sign-in and consent are theirs to give.",
     "execution": undefined,
     "icons": undefined,
     "inputSchema": {
@@ -20,6 +20,27 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "advice": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled_sources": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "readable_sources": {
+              "description": "Enabled sources the user has opened to AI clients.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+          },
+          "required": [
+            "enabled_sources",
+            "readable_sources",
+          ],
+          "type": "object",
+        },
         "ai_consent": {
           "description": "The user allows AI clients to read their health summaries.",
           "type": "boolean",
@@ -51,6 +72,7 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
         "google_connected",
         "missing_permissions",
         "ai_consent",
+        "advice",
         "next_step",
       ],
       "type": "object",

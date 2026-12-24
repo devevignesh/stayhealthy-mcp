@@ -1,6 +1,6 @@
 # Spec: mcp-server — V1
 
-Status: revision approved 2026-12-24. The first four tools are built. The change to `get_connection_status` is in [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md).
+Status: revision approved 2026-12-24. The status, health and advice tools are built. The walking and goal tools are not. [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md) is included below.
 
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
@@ -14,7 +14,7 @@ Give Claude Desktop, and other local MCP clients, a small set of tools for readi
 
 | Tool | Input | Returns | Health consent |
 |---|---|---|---|
-| `get_connection_status` | none | Connected, consent and profile-complete flags, and the next setup command | No |
+| `get_connection_status` | none | Connected, consent and profile-complete flags, counts of enabled and readable advice sources, and the next setup command | No |
 | `get_device_status` | none | Devices and last sync time | Yes |
 | `get_activity_summary` | `days` (1–90, default 30) | Daily steps and active minutes with status, averages, completeness | Yes |
 | `get_sleep_summary` | `days` (1–90, default 30) | Nightly duration, average, missing nights | Yes |
@@ -47,6 +47,17 @@ Give Claude Desktop, and other local MCP clients, a small set of tools for readi
 - Advice and goal results include: "General information, not medical advice."
 - Imported text, titles and author names are returned in an object marked `untrusted_content: true`.
 - Results contain daily summaries only. They never contain minute-level data, tokens, Google account IDs or birth year.
+
+### Setup guidance
+
+The tracker and advice sources are both optional. `next_step` in `get_connection_status` depends on what is set up:
+
+| State | `next_step` |
+|---|---|
+| No tracker and no sources | Offers both: sign in to Google, or add a source |
+| Sources only, at least one readable | None. The text mentions that a tracker is optional. |
+| Sources only, none readable | How to turn on AI access for a source |
+| Tracker connected | Consent or a missing permission, if needed. Missing sources are not a problem. |
 
 ### Errors
 

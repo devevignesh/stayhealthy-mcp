@@ -1,6 +1,6 @@
 # Spec Delta: Optional health tracker
 
-Status: approved 2026-12-24, not implemented
+Status: implemented
 
 ## Objective
 
@@ -12,7 +12,7 @@ Let people use StayHealthy for advice alone. Today the shipped status tool treat
 
 ## New Behavior
 
-- The tool also returns `advice`: the number of enabled sources, and how many of those AI clients can read. It returns no source names.
+- The tool also returns `advice` with `enabled_sources` and `readable_sources`, the number of those that AI clients can read. It returns no source names.
 - `next_step` depends on what is set up:
 
 | State | `next_step` |
@@ -26,10 +26,10 @@ Let people use StayHealthy for advice alone. Today the shipped status tool treat
 
 ## Success Criteria
 
-- [ ] With one readable source and no Google sign-in, `next_step` is empty and advice tools work.
-- [ ] Health tools still return `not_connected` or `consent_required` exactly as today.
-- [ ] Existing fields keep their names and meaning.
-- [ ] Existing Google sign-ins, consent and synced data are unaffected by the upgrade.
+- [x] With one readable source and no Google sign-in, `next_step` is empty and advice tools work.
+- [x] Health tools still return `not_connected` or `consent_required` exactly as today.
+- [x] Existing fields keep their names and meaning.
+- [x] Existing Google sign-ins, consent and synced data are unaffected by the upgrade.
 
 ## Boundaries
 
