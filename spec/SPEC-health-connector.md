@@ -67,7 +67,8 @@ Each day of steps or active minutes has one status:
 
 ### Disconnect
 
-- `cli disconnect google` revokes the token, removes it from the Keychain and deletes synced health data. If revocation fails, local deletion still completes and the user gets the link to revoke access manually.
+- `cli disconnect google` removes the sign-in from the Keychain and deletes synced health data. Google's permission stays, and the user gets the link to remove it.
+- `cli disconnect google --revoke` also revokes the permission at Google. It first warns that other apps using the same Google Cloud project may be signed out, and asks for `yes`. If revocation fails, local deletion still completes and the user gets the link.
 - `cli data delete-all` also removes the profile, goals, stored posts, the X token, and `~/.stayhealthy/`. It asks for typed confirmation.
 
 ## Public Interface
@@ -105,5 +106,5 @@ type HealthError =
 
 ## Open Questions
 
-- V1 may share a Google OAuth client with another app. Google may revoke access for the whole app, not just one token, so `disconnect google` could also sign that app out. Check before T13; a separate client may be needed.
+- Resolved: other apps can share the same Google Cloud project, and revoking may sign them out. `disconnect google` is therefore local only unless `--revoke` is given.
 - Google's Health setup guide uses a "Web Server" client, while its general OAuth guide recommends "Desktop app" for local tools. Confirm that Desktop works with Health scopes as the first task. The fallback is a Web client with a `localhost` redirect.

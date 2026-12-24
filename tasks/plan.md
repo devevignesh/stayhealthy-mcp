@@ -205,8 +205,8 @@ A runnable, tested TypeScript package.
 #### T13: Disconnect Google
 
 - **Acceptance**
-  - `cli disconnect google` revokes the token, then removes it and all synced health data.
-  - If revocation fails, local deletion still completes and the manual revocation link is shown.
+  - `cli disconnect google` removes the sign-in and all synced health data. It does not contact Google.
+  - With `--revoke` it also revokes the permission, after a warning and a typed `yes`. If revocation fails, local deletion still completes and the manual revocation link is shown.
   - Running it while disconnected succeeds with a clear message.
 - **Verify:** `npm test -- src/health-connector/disconnect.test.ts`
 - **Depends on:** T10, T12

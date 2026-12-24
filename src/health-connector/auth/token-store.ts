@@ -6,6 +6,8 @@ import type { GoogleClient, GoogleGrant } from "./oauth.js";
 export interface SecretStore {
   get(name: string): Promise<string | null>;
   set(name: string, value: string): Promise<void>;
+  /** Returns false if there was nothing to delete. */
+  delete(name: string): Promise<boolean>;
 }
 
 /** A grant only works with the client that obtained it, so they stay together. */
@@ -19,6 +21,8 @@ export interface TokenStore {
   clientForSignIn(): Promise<GoogleClient | null>;
   load(): Promise<GoogleConnection | null>;
   save(connection: GoogleConnection): Promise<void>;
+  /** Returns false if nothing was stored. */
+  remove(): Promise<boolean>;
 }
 
 const KEYCHAIN_SERVICE = "stayhealthy";
@@ -41,6 +45,7 @@ export const keychain: SecretStore = {
   get: (name) => new AsyncEntry(KEYCHAIN_SERVICE, name).getPassword(),
   set: (name, value) =>
     new AsyncEntry(KEYCHAIN_SERVICE, name).setPassword(value),
+  delete: (name) => new AsyncEntry(KEYCHAIN_SERVICE, name).deleteCredential(),
 };
 
 export function createTokenStore(
@@ -73,6 +78,7 @@ export function createTokenStore(
       usingKeychain(() =>
         secrets.set(CONNECTION_NAME, JSON.stringify(connection)),
       ),
+    remove: () => usingKeychain(() => secrets.delete(CONNECTION_NAME)),
     async clientForSignIn() {
       const fromEnv = clientSchema.safeParse({
         clientId: env.GOOGLE_CLIENT_ID,

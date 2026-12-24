@@ -127,6 +127,8 @@ export function createHealthClient(deps: HealthClientDeps): HealthClient {
       } catch {
         return err("unavailable");
       }
+      // Otherwise a sync that is running could store data after a disconnect.
+      if ((await deps.store.load()) === null) return err("not_connected");
       if (status === 401) cached = undefined;
       if (status < 200 || status > 299) return err(failure(status, body));
 

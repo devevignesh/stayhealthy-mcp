@@ -12,6 +12,7 @@ export const GOOGLE_SCOPES = [
 ] as const;
 
 const IDENTITY_URL = "https://health.googleapis.com/v4/users/me/identity";
+const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const REQUEST_TIMEOUT_MS = 30_000;
 
 export interface GoogleClient {
@@ -108,6 +109,24 @@ export async function refreshAccessToken(options: {
     return token ? ok(token) : err("invalid_response");
   } catch (error) {
     return err(tokenError(error));
+  }
+}
+
+/** Ends the user's grant. Google may end it for every app in the project. */
+export async function revokeGrant(
+  refreshToken: string,
+  fetchFn: typeof fetch,
+): Promise<boolean> {
+  try {
+    const response = await fetchFn(REVOKE_URL, {
+      method: "POST",
+      body: new URLSearchParams({ token: refreshToken }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    return response.ok;
+  } catch {
+    return false;
   }
 }
 

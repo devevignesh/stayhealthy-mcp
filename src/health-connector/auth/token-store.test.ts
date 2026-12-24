@@ -10,6 +10,7 @@ function memorySecrets(): SecretStore & { values: Map<string, string> } {
     set: async (name, value) => {
       values.set(name, value);
     },
+    delete: async (name) => values.delete(name),
   };
 }
 
@@ -50,6 +51,16 @@ describe("createTokenStore", () => {
     expect(await createTokenStore(secrets, {}).load()).toBeNull();
   });
 
+  it("removes the entry, even a damaged one", async () => {
+    const secrets = memorySecrets();
+    secrets.values.set("google", "{not json");
+    const store = createTokenStore(secrets, {});
+
+    expect(await store.remove()).toBe(true);
+    expect(secrets.values.size).toBe(0);
+    expect(await store.remove()).toBe(false);
+  });
+
   it("reuses the stored client for the next sign-in", async () => {
     const store = createTokenStore(memorySecrets(), {});
     await store.save(CONNECTION);
@@ -80,9 +91,16 @@ describe("createTokenStore", () => {
     const locked = () => {
       throw new Error("refresh-1");
     };
-    const store = createTokenStore({ get: locked, set: locked }, {});
+    const store = createTokenStore(
+      { get: locked, set: locked, delete: locked },
+      {},
+    );
 
-    for (const attempt of [store.load(), store.save(CONNECTION)]) {
+    for (const attempt of [
+      store.load(),
+      store.save(CONNECTION),
+      store.remove(),
+    ]) {
       const error = await attempt.catch((e: unknown) => e);
       expect(error).toBeInstanceOf(SetupError);
       expect(String(error)).toContain("macOS Keychain could not be used");

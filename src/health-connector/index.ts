@@ -30,5 +30,6 @@ export type {
   DailySteps,
 } from "./daily/metrics.js";
 export type { DailySeries } from "./daily/read.js";
+export { type Disconnection, disconnectGoogle } from "./disconnect.js";
 export { type Explanation, explainHealthError } from "./errors.js";
 export { openHealthConnector } from "./system.js";

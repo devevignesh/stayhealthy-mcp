@@ -70,3 +70,10 @@ export function lastFetchedAt<V>(
     .get();
   return row?.at ?? null;
 }
+
+/** Also clears the values from SQLite's free pages and write-ahead log. */
+export function deleteAllDays(db: AppDatabase): void {
+  db.delete(dailyData).run();
+  db.$client.exec("VACUUM");
+  db.$client.pragma("wal_checkpoint(TRUNCATE)");
+}

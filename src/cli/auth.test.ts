@@ -37,7 +37,6 @@ function setup(
       clientForSignIn: async () => {
         return options.client === undefined ? CLIENT : options.client;
       },
-      load: async () => null,
       save: async (connection) => {
         saved.push(connection);
       },

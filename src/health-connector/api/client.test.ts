@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { err } from "../../shared/result.js";
 import { GOOGLE_SCOPES } from "../auth/oauth.js";
 import { createHealthClient } from "./client.js";
 
@@ -73,6 +74,18 @@ function setup(
 }
 
 describe("health client", () => {
+  it("drops a reply that arrives after the user disconnected", async () => {
+    const options = {
+      connected: true,
+      onRequest: () => {
+        options.connected = false;
+      },
+    };
+    const { client } = setup([json({ value: 1 })], options);
+
+    expect(await client.request(REQUEST)).toEqual(err("not_connected"));
+  });
+
   it("sends an authorized request and validates the reply", async () => {
     const t = setup([json({ value: 7 })]);
 

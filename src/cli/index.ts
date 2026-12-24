@@ -5,12 +5,16 @@ import {
 } from "../db/connection.js";
 import {
   createConsentLog,
+  createTokenStore,
+  disconnectGoogle,
+  keychain,
   openHealthConnector,
 } from "../health-connector/index.js";
 import { SetupError } from "../shared/setup-error.js";
 import { runAuth } from "./auth.js";
 import { runConsent } from "./consent.js";
 import { runDevices } from "./devices.js";
+import { runDisconnect } from "./disconnect.js";
 import { askOn, type CliIo } from "./io.js";
 import { runMcp } from "./mcp.js";
 import { runSync } from "./sync.js";
@@ -22,6 +26,7 @@ Commands:
   consent ai grant|revoke|status   Control whether an AI client can read your data
   devices                          List paired devices and their last sync
   sync [--days 30]                 Fetch your daily data from Google Health
+  disconnect google [--revoke]     Remove the sign-in and synced health data
   mcp config                       Print the Claude Desktop configuration
 
 Options:
@@ -74,6 +79,14 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
     return withDatabase((db) =>
       runSync(args, io, openHealthConnector(db, process.env)),
     );
+  }
+  if (command === "disconnect") {
+    return withDatabase((db) => {
+      const store = createTokenStore(keychain, process.env);
+      return runDisconnect(args, io, (options) =>
+        disconnectGoogle({ db, store, fetch }, options),
+      );
+    });
   }
   if (command === "mcp") return runMcp(args, io, process.env);
   if (command !== undefined) {

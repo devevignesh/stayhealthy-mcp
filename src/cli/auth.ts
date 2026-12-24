@@ -42,7 +42,7 @@ export const signInMessages: Record<SignInError, string> = {
 };
 
 export interface AuthDeps {
-  store: TokenStore;
+  store: Pick<TokenStore, "clientForSignIn" | "save">;
   recordDisclosureAccepted(): void;
   signIn(
     client: GoogleClient,

@@ -28,7 +28,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 
 - [x] T11: Sync sleep
 - [x] T12: `get_sleep_summary`
-- [ ] T13: Disconnect Google
+- [x] T13: Disconnect Google
 - [ ] T14: Delete all local data
 - [ ] T15: Final checks and setup guide
 - [ ] **Checkpoint D: module complete**
