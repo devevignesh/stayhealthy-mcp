@@ -174,9 +174,9 @@ A runnable, tested TypeScript package.
 
 #### Checkpoint C: real activity data
 
-- [ ] Yesterday's steps match the Google Health app for the same wearable source.
-- [ ] A short walk followed by a device sync increases today's count.
-- [ ] Claude correctly summarizes your last 30 days and does not call missing days inactive.
+- [x] Yesterday's steps match the Google Health app for the same wearable source.
+- [x] A short walk followed by a device sync increases today's count.
+- [x] Claude correctly summarizes your last 30 days and does not call missing days inactive.
 
 ### Phase 4: Sleep and cleanup
 

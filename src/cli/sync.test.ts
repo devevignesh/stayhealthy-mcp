@@ -8,6 +8,13 @@ type Synced = Awaited<ReturnType<SyncDeps["sync"]>>;
 const series = <Day>(days: Day[]) =>
   ok({ days, asOf: "2026-12-24T12:00:00.000Z", stale: false });
 
+const session = (minutesAsleep: number, nap = true) => ({
+  start: "",
+  end: "",
+  minutesAsleep,
+  nap,
+});
+
 async function sync(args: string[], results: Partial<Synced> = {}) {
   const out: string[] = [];
   const errors: string[] = [];
@@ -21,7 +28,12 @@ async function sync(args: string[], results: Partial<Synced> = {}) {
   const code = await runSync(args, io, {
     async sync(days) {
       requested.push(days);
-      return { steps: series([]), activeMinutes: series([]), ...results };
+      return {
+        steps: series([]),
+        activeMinutes: series([]),
+        sleep: series([]),
+        ...results,
+      };
     },
   });
   return { code, out: out.join("\n"), err: errors.join("\n"), requested };
@@ -45,6 +57,20 @@ it("prints every day with its status", async () => {
       },
       { date: "2026-12-24", status: "in_progress" },
     ]),
+    sleep: series([
+      { date: "2026-12-22", status: "no_record" },
+      {
+        date: "2026-12-23",
+        status: "recorded",
+        sessions: [session(425, false)],
+      },
+      {
+        date: "2026-12-24",
+        status: "recorded",
+        sessions: [session(400, false), session(35)],
+      },
+      { date: "2026-12-25", status: "recorded", sessions: [session(35)] },
+    ]),
   });
   expect(code).toBe(0);
   expect(requested).toEqual([4]);
@@ -56,7 +82,13 @@ it("prints every day with its status", async () => {
 
 Active minutes
 2026-12-23  90 light, 20 moderate, 5 vigorous
-2026-12-24  no data yet today`);
+2026-12-24  no data yet today
+
+Sleep
+2026-12-22  no record
+2026-12-23  7 h 5 min
+2026-12-24  6 h 40 min, naps 0 h 35 min
+2026-12-25  no night sleep, naps 0 h 35 min`);
 });
 
 it("defaults to 30 days", async () => {

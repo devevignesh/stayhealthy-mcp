@@ -1,10 +1,12 @@
 import {
   type DailyActiveMinutes,
   type DailySeries,
+  type DailySleep,
   type DailySteps,
   explainHealthError,
   type HealthConnector,
   type HealthError,
+  sleepMinutes,
 } from "../health-connector/index.js";
 import type { Result } from "../shared/result.js";
 import type { CliIo } from "./io.js";
@@ -24,7 +26,7 @@ export async function runSync(
     io.err(`Usage: npm run cli -- sync [--days 1-${MAX_DAYS}]`);
     return 1;
   }
-  const { steps, activeMinutes } = await connector.sync(days);
+  const { steps, activeMinutes, sleep } = await connector.sync(days);
   const printedSteps = print(io, "Steps", steps, describeSteps);
   io.out("");
   const printedMinutes = print(
@@ -33,10 +35,12 @@ export async function runSync(
     activeMinutes,
     describeActiveMinutes,
   );
-  return printedSteps && printedMinutes ? 0 : 1;
+  io.out("");
+  const printedSleep = print(io, "Sleep", sleep, describeSleep);
+  return printedSteps && printedMinutes && printedSleep ? 0 : 1;
 }
 
-function print<Day extends DailySteps | DailyActiveMinutes>(
+function print<Day extends DailySteps | DailyActiveMinutes | DailySleep>(
   io: CliIo,
   title: string,
   result: Result<DailySeries<Day>, HealthError>,
@@ -70,7 +74,20 @@ const describeActiveMinutes = (day: DailyActiveMinutes) =>
     ? `${day.light} light, ${day.moderate} moderate, ${day.vigorous} vigorous`
     : null;
 
-function describeDay(status: DailySteps["status"], value: string | null) {
+function describeSleep(day: DailySleep): string | null {
+  if (day.status !== "recorded") return null;
+  const { night, naps } = sleepMinutes(day.sessions);
+  const nightText = night === null ? "no night sleep" : hours(night);
+  return naps ? `${nightText}, naps ${hours(naps)}` : nightText;
+}
+
+const hours = (minutes: number) =>
+  `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+
+function describeDay(
+  status: (DailySteps | DailySleep)["status"],
+  value: string | null,
+) {
   switch (status) {
     case "recorded":
       return value;
@@ -80,5 +97,7 @@ function describeDay(status: DailySteps["status"], value: string | null) {
       return "not worn";
     case "not_synced":
       return "not synced";
+    case "no_record":
+      return "no record";
   }
 }

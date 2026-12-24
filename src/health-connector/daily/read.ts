@@ -6,7 +6,8 @@ import {
 } from "../../shared/dates.js";
 import { ok, type Result } from "../../shared/result.js";
 import type { HealthError } from "../api/client.js";
-import type { ActivityDay, DailyMetric } from "./metrics.js";
+import type { DayStatus } from "./day-status.js";
+import type { DailyMetric, Day } from "./metrics.js";
 import { lastFetchedAt, loadDays, type StoredDay } from "./store.js";
 import { type SyncDeps, syncMetric } from "./sync.js";
 
@@ -24,17 +25,17 @@ export interface DailySeries<Day> {
 }
 
 /** Returns stored days, after a sync if they are old or some are missing. */
-export async function readSeries<V>(
+export async function readSeries<V, S extends DayStatus>(
   deps: SyncDeps,
-  metric: DailyMetric<V>,
+  metric: DailyMetric<V, S>,
   range: DateRange,
-): Promise<Result<DailySeries<ActivityDay<V>>, HealthError>> {
+): Promise<Result<DailySeries<Day<V, S>>, HealthError>> {
   const now = deps.now();
   const today = localDate(now);
   const stored = loadDays(deps.db, metric, range);
   const asOf = lastFetchedAt(deps.db, metric);
   const series = (days: StoredDay<V>[], asOf: string, stale: boolean) =>
-    ok({ days: fillDays(days, range, today), asOf, stale });
+    ok({ days: fillDays(metric, days, range, today), asOf, stale });
 
   const isRecent =
     asOf !== null && now.getTime() - Date.parse(asOf) <= MAX_AGE_MS;
@@ -73,21 +74,29 @@ function refetchFrom<V>(
   return datesIn(range).find(isNeeded) ?? recent;
 }
 
-function fillDays<V>(
+function fillDays<V, S extends DayStatus>(
+  metric: DailyMetric<V, S>,
   stored: readonly StoredDay<V>[],
   range: DateRange,
   today: string,
-): ActivityDay<V>[] {
+): Day<V, S>[] {
   const byDate = new Map(stored.map((day) => [day.date, day]));
   return datesIn(range).map((date) => {
     const day = byDate.get(date);
-    if (date === today) {
-      return { date, status: "in_progress", ...day?.value } as ActivityDay<V>;
-    }
     // A running total saved before midnight is not the full day.
-    if (!day || day.status === "in_progress") {
-      return { date, status: "not_synced" };
-    }
-    return { date, status: day.status, ...day.value } as ActivityDay<V>;
+    const isUsable = day && (day.status !== "in_progress" || date === today);
+    const entry = isUsable
+      ? { date, status: day.status, ...day.value }
+      : {
+          date,
+          status: metric.statusOf({
+            date,
+            today,
+            lastSync: null,
+            hasValue: false,
+          }),
+        };
+    // TypeScript can't match a status to its fields while S is generic.
+    return entry as unknown as Day<V, S>;
   });
 }

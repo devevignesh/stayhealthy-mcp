@@ -22,11 +22,11 @@ Details and acceptance criteria: [plan.md](plan.md)
 - [x] T8: Cached reads
 - [x] T9: Add active minutes
 - [x] T10: `get_activity_summary`
-- [ ] **Checkpoint C: real activity data**
+- [x] **Checkpoint C: real activity data**
 
 ## Phase 4: Sleep and cleanup
 
-- [ ] T11: Sync sleep
+- [x] T11: Sync sleep
 - [ ] T12: `get_sleep_summary`
 - [ ] T13: Disconnect Google
 - [ ] T14: Delete all local data

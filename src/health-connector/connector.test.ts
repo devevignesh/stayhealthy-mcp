@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type AppDatabase, openDatabase } from "../db/connection.js";
 import { addDays, dateParts, formatDate, lastDays } from "../shared/dates.js";
 import { err, ok } from "../shared/result.js";
-import type { HealthClient } from "./api/client.js";
+import type { HealthClient, HealthError } from "./api/client.js";
 import { GOOGLE_SCOPES } from "./auth/oauth.js";
 import { createHealthConnector } from "./connector.js";
 
@@ -117,13 +117,55 @@ describe("health connector", () => {
   );
 });
 
+describe("getSleep", () => {
+  const sleeping = (points: unknown[]): HealthClient["request"] => {
+    return async ({ path, schema }) =>
+      ok(schema.parse(path === "pairedDevices" ? {} : { dataPoints: points }));
+  };
+  const endingToday = {
+    sleep: {
+      interval: {
+        startTime: "2026-12-24T00:00:00Z",
+        endTime: "2026-12-24T07:00:00Z",
+        endUtcOffset: "0s",
+      },
+      summary: { minutesAsleep: "400" },
+    },
+  };
+
+  it("counts last night as recorded and other dates as no record", async () => {
+    const connector = connectorWith({ get: sleeping([endingToday]) });
+    expect(await connector.getSleep(lastDays(2, NOW))).toMatchObject({
+      ok: true,
+      value: {
+        days: [
+          { date: "2026-12-23", status: "no_record" },
+          {
+            date: "2026-12-24",
+            status: "recorded",
+            sessions: [{ minutesAsleep: 400, nap: false }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("keeps activity when the sleep permission was declined", async () => {
+    const google = fakeGoogle("sleep", "scope_missing");
+    const result = await connectorWith({ get: google.request }).sync(3);
+    expect(result.sleep).toEqual(err("scope_missing"));
+    expect(result.steps.ok && result.activeMinutes.ok).toBe(true);
+  });
+});
+
 /** Answers with the same values for every day. */
-function fakeGoogle(fails?: string) {
+function fakeGoogle(fails?: string, error: HealthError = "unavailable") {
   const ranges: Record<string, { from: string; until: string }[]> = {};
   const request: HealthClient["request"] = async ({ path, body, schema }) => {
     const type = path.split("/")[1];
     if (!type) return ok(schema.parse({ pairedDevices: [] }));
-    if (type === fails) return err("unavailable");
+    if (type === fails) return err(error);
+    if (type === "sleep") return ok(schema.parse({}));
 
     const { start, end } = (
       body as { range: Record<"start" | "end", { date: DateParts }> }

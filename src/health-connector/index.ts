@@ -1,5 +1,6 @@
 export type { HealthError } from "./api/client.js";
 export type { DeviceStatus } from "./api/devices.js";
+export { sleepMinutes } from "./api/sleep.js";
 export {
   GOOGLE_SCOPES,
   type GoogleClient,
@@ -23,7 +24,11 @@ export {
   createConsentLog,
   GOOGLE_DISCLOSURE,
 } from "./consent.js";
-export type { DailyActiveMinutes, DailySteps } from "./daily/metrics.js";
+export type {
+  DailyActiveMinutes,
+  DailySleep,
+  DailySteps,
+} from "./daily/metrics.js";
 export type { DailySeries } from "./daily/read.js";
 export { type Explanation, explainHealthError } from "./errors.js";
 export { openHealthConnector } from "./system.js";
