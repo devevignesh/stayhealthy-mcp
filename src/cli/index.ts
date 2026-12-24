@@ -1,3 +1,4 @@
+import { openAdviceBase } from "../advice-kb/index.js";
 import {
   type AppDatabase,
   dataDirectory,
@@ -18,6 +19,7 @@ import { runDevices } from "./devices.js";
 import { runDisconnect } from "./disconnect.js";
 import { askOn, type CliIo } from "./io.js";
 import { runMcp } from "./mcp.js";
+import { runSource } from "./source.js";
 import { runSync } from "./sync.js";
 
 const USAGE = `Usage: npm run cli -- <command>
@@ -27,6 +29,8 @@ Commands:
   consent ai grant|revoke|status   Control whether an AI client can read your data
   devices                          List paired devices and their last sync
   sync [--days 30]                 Fetch your daily data from Google Health
+  source add file <path>           Add advice from a file you choose
+  source list                      List your advice sources
   disconnect google [--revoke]     Remove the sign-in and synced health data
   data delete-all                  Delete everything StayHealthy stored on this Mac
   mcp config                       Print the Claude Desktop configuration
@@ -44,6 +48,9 @@ async function withDatabase(
     db.$client.close();
   }
 }
+
+/** npm runs commands in the project folder and keeps the user's folder here. */
+const startFolder = (env: NodeJS.ProcessEnv) => env.INIT_CWD ?? process.cwd();
 
 /** Runs one command and returns the process exit code. */
 export async function run(argv: readonly string[], io: CliIo): Promise<number> {
@@ -80,6 +87,16 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
   if (command === "sync") {
     return withDatabase((db) =>
       runSync(args, io, openHealthConnector(db, process.env)),
+    );
+  }
+  if (command === "source") {
+    return withDatabase((db) =>
+      runSource(
+        args,
+        io,
+        openAdviceBase(db, () => new Date()),
+        startFolder(process.env),
+      ),
     );
   }
   if (command === "data") {

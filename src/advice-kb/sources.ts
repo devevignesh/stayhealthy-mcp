@@ -1,0 +1,97 @@
+import { count, eq } from "drizzle-orm";
+import type { AppDatabase } from "../db/connection.js";
+import { documentGroups, sources } from "../db/schema.js";
+import { ok, type Result } from "../shared/result.js";
+import { nameFromFile, readAdviceFile } from "./file-import.js";
+import {
+  type AdviceError,
+  adviceError,
+  type ImportCounts,
+  inTransaction,
+  saveBatch,
+} from "./store.js";
+
+export interface NewFileSource {
+  /** An absolute path. */
+  path: string;
+  name?: string | undefined;
+  author?: string | undefined;
+  url?: string | undefined;
+}
+
+export interface SourceSummary {
+  name: string;
+  type: "file";
+  author: string | null;
+  url: string | null;
+  location: string;
+  items: number;
+  syncedAt: string;
+  enabled: boolean;
+  aiAccess: boolean;
+}
+
+/** macOS and a keyboard can spell the same accented name differently. */
+export const normalizeName = (name: string) => name.trim().normalize("NFC");
+
+export function addFileSource(
+  db: AppDatabase,
+  { path, author, url, ...options }: NewFileSource,
+  now: Date,
+): Result<{ name: string; counts: ImportCounts }, AdviceError> {
+  const name = normalizeName(options.name ?? nameFromFile(path));
+  if (name === "" || name.length > 100 || /\p{Cc}/u.test(name)) {
+    return adviceError(
+      "invalid_name",
+      "A source name must have 1 to 100 characters on one line. Choose one with --name.",
+    );
+  }
+  const batch = readAdviceFile(path);
+  if (!batch.ok) return batch;
+
+  return inTransaction(db, () => {
+    const taken = db.select().from(sources).where(eq(sources.name, name)).get();
+    if (taken) {
+      return adviceError(
+        "name_taken",
+        `A source named "${name}" already exists. Choose another name with --name.`,
+      );
+    }
+    const at = now.toISOString();
+    const { id } = db
+      .insert(sources)
+      .values({
+        name,
+        type: "file",
+        author: author?.trim() || null,
+        url: url ?? null,
+        location: path,
+        addedAt: at,
+        syncedAt: at,
+      })
+      .returning({ id: sources.id })
+      .get();
+    const saved = saveBatch(db, id, batch.value, now);
+    return saved.ok ? ok({ name, counts: saved.value }) : saved;
+  });
+}
+
+export function listSources(db: AppDatabase): SourceSummary[] {
+  return db
+    .select({
+      name: sources.name,
+      type: sources.type,
+      author: sources.author,
+      url: sources.url,
+      location: sources.location,
+      items: count(documentGroups.id),
+      syncedAt: sources.syncedAt,
+      enabled: sources.enabled,
+    })
+    .from(sources)
+    .leftJoin(documentGroups, eq(documentGroups.sourceId, sources.id))
+    .groupBy(sources.id)
+    .orderBy(sources.name)
+    .all()
+    .map((source) => ({ ...source, aiAccess: false }));
+}

@@ -1,0 +1,95 @@
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import type { AdviceBase, SourceSummary } from "../advice-kb/index.js";
+import type { CliIo } from "./io.js";
+import { printableLine } from "./printable.js";
+
+const USAGE = `Usage: npm run cli -- source <command>
+
+  add file <path> [--name <name>] [--author <name>] [--url <link>]
+  list`;
+
+/** Relative paths start at the given folder. */
+export async function runSource(
+  args: readonly string[],
+  io: CliIo,
+  advice: AdviceBase,
+  folder: string,
+): Promise<number> {
+  const [command, ...rest] = args;
+  if (command === "add") return add(rest, io, advice, folder);
+  if (command === "list" && rest.length === 0) return list(io, advice);
+  return usage(io);
+}
+
+function usage(io: CliIo): number {
+  io.err(USAGE);
+  return 1;
+}
+
+function parseAdd(args: readonly string[]) {
+  try {
+    return parseArgs({
+      args: [...args],
+      allowPositionals: true,
+      options: {
+        name: { type: "string" },
+        author: { type: "string" },
+        url: { type: "string" },
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+function add(
+  args: readonly string[],
+  io: CliIo,
+  advice: AdviceBase,
+  folder: string,
+): number {
+  const parsed = parseAdd(args);
+  const [type, path, ...rest] = parsed?.positionals ?? [];
+  if (!parsed || type !== "file" || !path || rest.length > 0) return usage(io);
+  const { url } = parsed.values;
+  if (url !== undefined && !/^https?:$/.test(URL.parse(url)?.protocol ?? "")) {
+    io.err("--url must be a link that starts with https:// or http://.");
+    return 1;
+  }
+
+  const added = advice.addFile({
+    ...parsed.values,
+    path: resolve(folder, path),
+  });
+  if (!added.ok) {
+    io.err(printableLine(added.error.message));
+    return 1;
+  }
+  const { name, counts } = added.value;
+  io.out(`Added "${name}" with ${items(counts.added)}.`);
+  return 0;
+}
+
+const items = (count: number) => `${count} item${count === 1 ? "" : "s"}`;
+
+function list(io: CliIo, advice: AdviceBase): number {
+  const sources = advice.listSources();
+  io.out(
+    sources.length === 0
+      ? "No sources yet. Add one with: npm run cli -- source add file <path>"
+      : sources.map(describe).join("\n\n"),
+  );
+  return 0;
+}
+
+function describe(source: SourceSummary): string {
+  return [
+    `${printableLine(source.name)}${source.enabled ? "" : " (disabled)"}`,
+    `  Type: ${source.type} (${printableLine(source.location)})`,
+    `  Author: ${printableLine(source.author ?? "not given")}`,
+    `  Items: ${source.items}`,
+    `  Last sync: ${new Date(source.syncedAt).toLocaleString()}`,
+    `  AI access: ${source.aiAccess ? "on" : "off"}`,
+  ].join("\n");
+}

@@ -5,7 +5,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 ## Phase 5: Add and search
 
 - [x] **T16** Storage that really deletes
-- [ ] **T17** Add and list text files
+- [x] **T17** Add and list text files
 - [ ] **T18** Search
 - [ ] **Checkpoint E: your own file**
 
