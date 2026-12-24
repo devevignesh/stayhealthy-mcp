@@ -1,0 +1,146 @@
+import { setTimeout as delay } from "node:timers/promises";
+import type { z } from "zod";
+import { err, ok, type Result } from "../../shared/result.js";
+import { type GOOGLE_SCOPES, refreshAccessToken } from "../auth/oauth.js";
+import type { TokenStore } from "../auth/token-store.js";
+
+export type HealthError =
+  | "not_connected"
+  | "account_not_linked"
+  | "reauth_required"
+  | "scope_missing"
+  | "rate_limited"
+  | "unavailable"
+  | "invalid_response";
+
+const BASE_URL = "https://health.googleapis.com/v4/users/me/";
+const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_RETRIES = 4;
+const FIRST_BACKOFF_MS = 500;
+const RETRYABLE = new Set([429, 503, 504]);
+/** Google's access tokens last an hour. */
+const ACCESS_TOKEN_REUSE_MS = 50 * 60_000;
+
+export interface HealthClientDeps {
+  store: Pick<TokenStore, "load">;
+  fetch: typeof fetch;
+  now(): Date;
+  sleep(ms: number): Promise<unknown>;
+  random(): number;
+}
+
+export const systemDeps = {
+  fetch,
+  now: () => new Date(),
+  sleep: (ms: number) => delay(ms),
+  random: Math.random,
+};
+
+export interface HealthRequest<T> {
+  path: string;
+  query?: Record<string, string>;
+  scope: (typeof GOOGLE_SCOPES)[number];
+  schema: z.ZodType<T>;
+}
+
+export interface HealthClient {
+  get<T>(request: HealthRequest<T>): Promise<Result<T, HealthError>>;
+}
+
+export function createHealthClient(deps: HealthClientDeps): HealthClient {
+  let cached:
+    | { refreshToken: string; accessToken: string; reuseUntil: number }
+    | undefined;
+
+  async function accessToken(
+    scope: string,
+  ): Promise<Result<string, HealthError>> {
+    // Read every time, so a new sign-in or disconnect applies at once.
+    const connection = await deps.store.load();
+    if (connection === null) return err("not_connected");
+    const { client, grant } = connection;
+    if (!grant.scopes.includes(scope)) return err("scope_missing");
+    if (
+      cached?.refreshToken === grant.refreshToken &&
+      deps.now().getTime() < cached.reuseUntil
+    ) {
+      return ok(cached.accessToken);
+    }
+    const fresh = await refreshAccessToken({
+      client,
+      refreshToken: grant.refreshToken,
+      fetch: deps.fetch,
+    });
+    if (!fresh.ok) {
+      return err(
+        fresh.error === "client_rejected" ? "reauth_required" : fresh.error,
+      );
+    }
+    cached = {
+      refreshToken: grant.refreshToken,
+      accessToken: fresh.value,
+      reuseUntil: deps.now().getTime() + ACCESS_TOKEN_REUSE_MS,
+    };
+    return fresh;
+  }
+
+  async function send(url: URL, token: string): Promise<Response> {
+    for (let retry = 0; ; retry++) {
+      const response = await deps.fetch(url, {
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!RETRYABLE.has(response.status) || retry === MAX_RETRIES) {
+        return response;
+      }
+      await response.body?.cancel();
+      const backoff = FIRST_BACKOFF_MS * 2 ** retry;
+      await deps.sleep(backoff * (0.5 + deps.random() / 2));
+    }
+  }
+
+  return {
+    async get({ path, query, scope, schema }) {
+      const token = await accessToken(scope);
+      if (!token.ok) return token;
+
+      const url = new URL(path, BASE_URL);
+      url.search = new URLSearchParams(query).toString();
+      let status: number;
+      let body: string;
+      try {
+        const response = await send(url, token.value);
+        status = response.status;
+        body = await response.text();
+      } catch {
+        return err("unavailable");
+      }
+      if (status === 401) cached = undefined;
+      if (status < 200 || status > 299) return err(failure(status, body));
+
+      const parsed = schema.safeParse(parseJson(body));
+      return parsed.success ? ok(parsed.data) : err("invalid_response");
+    },
+  };
+}
+
+/** Only the code leaves this function: the body may hold personal data. */
+function failure(status: number, body: string): HealthError {
+  if (status === 401) return "reauth_required";
+  if (status === 429) return "rate_limited";
+  if (status === 400 && body.includes("ACCOUNT_NOT_LINKED")) {
+    return "account_not_linked";
+  }
+  if (status === 403 && body.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT")) {
+    return "scope_missing";
+  }
+  return "unavailable";
+}
+
+function parseJson(body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}

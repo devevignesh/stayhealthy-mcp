@@ -5,6 +5,7 @@ import type {
   ConnectionStatus,
   HealthConnector,
 } from "../health-connector/index.js";
+import { ok } from "../shared/result.js";
 import { SetupError } from "../shared/setup-error.js";
 import { createServer } from "./server.js";
 import type { LogEntry } from "./tool.js";
@@ -25,6 +26,7 @@ async function connect(status: () => Promise<ConnectionStatus>) {
   const connector: HealthConnector = {
     hasAiConsent: () => true,
     getConnectionStatus: status,
+    getDeviceStatus: async () => ok([]),
   };
   const server = createServer({ connector, log: (entry) => logs.push(entry) });
   const client = new Client({ name: "test", version: "1" });

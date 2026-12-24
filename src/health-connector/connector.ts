@@ -1,3 +1,6 @@
+import type { Result } from "../shared/result.js";
+import type { HealthClient, HealthError } from "./api/client.js";
+import { type DeviceStatus, fetchDevices } from "./api/devices.js";
 import { GOOGLE_SCOPES } from "./auth/oauth.js";
 import type { TokenStore } from "./auth/token-store.js";
 import type { ConsentLog } from "./consent.js";
@@ -15,6 +18,7 @@ export interface ConnectionStatus {
 export interface HealthConnector {
   hasAiConsent(): boolean;
   getConnectionStatus(): Promise<ConnectionStatus>;
+  getDeviceStatus(): Promise<Result<DeviceStatus[], HealthError>>;
 }
 
 const SCOPE_FEATURES: [(typeof GOOGLE_SCOPES)[number], HealthFeature][] = [
@@ -26,6 +30,7 @@ const SCOPE_FEATURES: [(typeof GOOGLE_SCOPES)[number], HealthFeature][] = [
 export function createHealthConnector(deps: {
   store: Pick<TokenStore, "load">;
   consent: Pick<ConsentLog, "hasAiConsent">;
+  client: HealthClient;
 }): HealthConnector {
   return {
     hasAiConsent: () => deps.consent.hasAiConsent(),
@@ -42,5 +47,6 @@ export function createHealthConnector(deps: {
         aiConsent: deps.consent.hasAiConsent(),
       };
     },
+    getDeviceStatus: () => fetchDevices(deps.client),
   };
 }

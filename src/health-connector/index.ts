@@ -1,3 +1,5 @@
+export type { HealthError } from "./api/client.js";
+export type { DeviceStatus } from "./api/devices.js";
 export {
   GOOGLE_SCOPES,
   type GoogleClient,
@@ -10,11 +12,10 @@ export {
   keychain,
   type TokenStore,
 } from "./auth/token-store.js";
-export {
-  type ConnectionStatus,
-  createHealthConnector,
-  type HealthConnector,
-  type HealthFeature,
+export type {
+  ConnectionStatus,
+  HealthConnector,
+  HealthFeature,
 } from "./connector.js";
 export {
   AI_CONSENT,
@@ -22,3 +23,5 @@ export {
   createConsentLog,
   GOOGLE_DISCLOSURE,
 } from "./consent.js";
+export { type Explanation, explainHealthError } from "./errors.js";
+export { openHealthConnector } from "./system.js";
