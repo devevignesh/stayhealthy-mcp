@@ -70,7 +70,7 @@ A runnable, tested TypeScript package.
 #### Checkpoint A: real account
 
 - [ ] Sign-in works with your Google account and a Desktop client. If Google rejects it, switch to the Web client fallback and update the spec before T3.
-- [ ] Token refresh works without another sign-in.
+- [ ] Token refresh works without another sign-in. (`auth google` refreshes once before it reports success.)
 - [ ] Check whether the app can move to "In production" unverified, and record the answer in the capability map.
 
 ### Phase 2: Device status in Claude

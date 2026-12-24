@@ -1,12 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type CliIo, run } from "./index.js";
+import { run } from "./index.js";
+import type { CliIo } from "./io.js";
 
 function captureIo() {
   const out: string[] = [];
   const err: string[] = [];
   const io: CliIo = {
+    interactive: false,
+    ask: async () => "",
     out: (text) => out.push(text),
     err: (text) => err.push(text),
   };

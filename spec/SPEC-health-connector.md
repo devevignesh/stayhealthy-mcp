@@ -105,4 +105,5 @@ type HealthError =
 
 ## Open Questions
 
+- V1 may share a Google OAuth client with another app. Google may revoke access for the whole app, not just one token, so `disconnect google` could also sign that app out. Check before T13; a separate client may be needed.
 - Google's Health setup guide uses a "Web Server" client, while its general OAuth guide recommends "Desktop app" for local tools. Confirm that Desktop works with Health scopes as the first task. The fallback is a Web client with a `localhost` redirect.

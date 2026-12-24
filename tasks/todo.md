@@ -5,7 +5,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 ## Phase 1: Prove access
 
 - [x] T1: Project setup
-- [ ] T2: Sign in to Google Health
+- [x] T2: Sign in to Google Health
 - [ ] **Checkpoint A: real account**
 
 ## Phase 2: Device status in Claude
