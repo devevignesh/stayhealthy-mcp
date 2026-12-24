@@ -30,5 +30,5 @@ Details and acceptance criteria: [plan.md](plan.md)
 - [x] T12: `get_sleep_summary`
 - [x] T13: Disconnect Google
 - [x] T14: Delete all local data
-- [ ] T15: Final checks and setup guide
+- [x] T15: Final checks and setup guide
 - [ ] **Checkpoint D: module complete**

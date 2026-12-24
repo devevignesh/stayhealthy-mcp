@@ -238,7 +238,7 @@ A runnable, tested TypeScript package.
 #### Checkpoint D: module complete
 
 - [ ] Every success criterion in the health-connector spec is checked, including a day with the device off.
-- [ ] Line coverage is at least 80%.
+- [x] Line coverage is at least 80%. (96.9%)
 - [ ] You try disconnect and sign-in once with the real account.
 - [ ] Try moving the Google app to "In production", and record the answer in the capability map.
 - [ ] You approve before `advice-kb` is planned.

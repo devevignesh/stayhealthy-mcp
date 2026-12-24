@@ -1,0 +1,411 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`keeps the tools' names, schemas and annotations 1`] = `
+[
+  {
+    "_meta": undefined,
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Checks whether StayHealthy is set up. Returns no health data. If next_step is set, give the user that command to run in their own terminal. Do not run it for them: sign-in and consent are theirs to give.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+    },
+    "name": "get_connection_status",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "ai_consent": {
+          "description": "The user allows AI clients to read their health summaries.",
+          "type": "boolean",
+        },
+        "google_connected": {
+          "description": "A Google sign-in is saved. It may still have expired.",
+          "type": "boolean",
+        },
+        "missing_permissions": {
+          "items": {
+            "enum": [
+              "activity",
+              "sleep",
+              "devices",
+            ],
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "next_step": {
+          "description": "What the user should do next.",
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+      },
+      "required": [
+        "google_connected",
+        "missing_permissions",
+        "ai_consent",
+        "next_step",
+      ],
+      "type": "object",
+    },
+    "title": "Connection status",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "description": "Lists the devices paired with the user's Google Health account and when each last synced. A phone can appear as well as a wearable. Data recorded after the last sync is not available yet.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+    },
+    "name": "get_device_status",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "devices": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "last_sync_time": {
+                "description": "UTC. Null if the device has not synced yet.",
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "name": {
+                "type": "string",
+              },
+              "type": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "type",
+              "last_sync_time",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "devices",
+      ],
+      "type": "object",
+    },
+    "title": "Device status",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "description": "Returns the user's daily steps and active minutes from their wearable, with averages. The range ends today. Averages use only recorded days: say how many days were used, and never describe a not_worn or not_synced day as inactive.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "days": {
+          "default": 30,
+          "description": "Number of days, including today.",
+          "maximum": 90,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_activity_summary",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "active_minutes": {
+          "additionalProperties": false,
+          "properties": {
+            "average": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "light": {
+                      "type": "number",
+                    },
+                    "moderate": {
+                      "type": "number",
+                    },
+                    "vigorous": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "light",
+                    "moderate",
+                    "vigorous",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+              "description": "Minutes per recorded day, by intensity.",
+            },
+            "days": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "description": "Local calendar day, YYYY-MM-DD.",
+                    "type": "string",
+                  },
+                  "light": {
+                    "type": "number",
+                  },
+                  "moderate": {
+                    "type": "number",
+                  },
+                  "status": {
+                    "description": "recorded: has a value, which can be zero. in_progress: today, so any value is a running total. not_worn: the device was off. not_synced: the device has not uploaded this day. Days that are not_worn or not_synced are unknown, not inactive.",
+                    "enum": [
+                      "recorded",
+                      "in_progress",
+                      "not_worn",
+                      "not_synced",
+                    ],
+                    "type": "string",
+                  },
+                  "vigorous": {
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "date",
+                  "status",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
+            "recorded_days": {
+              "description": "How many recorded days the average uses.",
+              "type": "number",
+            },
+          },
+          "required": [
+            "recorded_days",
+            "average",
+            "days",
+          ],
+          "type": "object",
+        },
+        "as_of": {
+          "description": "UTC. When the data was fetched from Google.",
+          "type": "string",
+        },
+        "from": {
+          "type": "string",
+        },
+        "limitations": {
+          "type": "string",
+        },
+        "stale": {
+          "description": "True if Google could not be reached to refresh the data.",
+          "type": "boolean",
+        },
+        "steps": {
+          "additionalProperties": false,
+          "properties": {
+            "average": {
+              "description": "Steps per recorded day.",
+              "type": [
+                "number",
+                "null",
+              ],
+            },
+            "days": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "description": "Local calendar day, YYYY-MM-DD.",
+                    "type": "string",
+                  },
+                  "status": {
+                    "description": "recorded: has a value, which can be zero. in_progress: today, so any value is a running total. not_worn: the device was off. not_synced: the device has not uploaded this day. Days that are not_worn or not_synced are unknown, not inactive.",
+                    "enum": [
+                      "recorded",
+                      "in_progress",
+                      "not_worn",
+                      "not_synced",
+                    ],
+                    "type": "string",
+                  },
+                  "steps": {
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "date",
+                  "status",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
+            "recorded_days": {
+              "description": "How many recorded days the average uses.",
+              "type": "number",
+            },
+          },
+          "required": [
+            "recorded_days",
+            "average",
+            "days",
+          ],
+          "type": "object",
+        },
+        "to": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "from",
+        "to",
+        "as_of",
+        "stale",
+        "steps",
+        "active_minutes",
+        "limitations",
+      ],
+      "type": "object",
+    },
+    "title": "Activity summary",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "description": "Returns how long the user slept each night according to their wearable, with an average. The range ends today. The average uses only recorded nights: say how many nights were used, and never describe a night with no record as a night without sleep.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "days": {
+          "default": 30,
+          "description": "Number of days, including today.",
+          "maximum": 90,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "get_sleep_summary",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "description": "UTC. When the data was fetched from Google.",
+          "type": "string",
+        },
+        "average_minutes_asleep": {
+          "description": "Minutes per recorded night.",
+          "type": [
+            "number",
+            "null",
+          ],
+        },
+        "from": {
+          "type": "string",
+        },
+        "limitations": {
+          "type": "string",
+        },
+        "missing_nights": {
+          "description": "Nights with no record.",
+          "type": "number",
+        },
+        "nights": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "description": "Local calendar day on which the sleep ended, YYYY-MM-DD.",
+                "type": "string",
+              },
+              "minutes_asleep": {
+                "description": "Night sleep, without naps. Present only if recorded.",
+                "type": "number",
+              },
+              "nap_minutes": {
+                "description": "Naps that ended this day. Not part of any night or average.",
+                "type": "number",
+              },
+              "status": {
+                "description": "no_record: the night is unknown. It is not zero sleep.",
+                "enum": [
+                  "recorded",
+                  "no_record",
+                ],
+                "type": "string",
+              },
+            },
+            "required": [
+              "date",
+              "status",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "recorded_nights": {
+          "description": "How many nights the average uses.",
+          "type": "number",
+        },
+        "stale": {
+          "description": "True if Google could not be reached to refresh the data.",
+          "type": "boolean",
+        },
+        "to": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "from",
+        "to",
+        "as_of",
+        "stale",
+        "recorded_nights",
+        "missing_nights",
+        "average_minutes_asleep",
+        "nights",
+        "limitations",
+      ],
+      "type": "object",
+    },
+    "title": "Sleep summary",
+  },
+]
+`;

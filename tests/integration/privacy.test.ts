@@ -1,0 +1,297 @@
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import Database from "better-sqlite3";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { run } from "../../src/cli/index.js";
+import { openDatabase } from "../../src/db/connection.js";
+import {
+  GOOGLE_SCOPES,
+  openHealthConnector,
+} from "../../src/health-connector/index.js";
+import { createServer } from "../../src/mcp-server/server.js";
+import { logToStderr } from "../../src/mcp-server/tool.js";
+import { localDate } from "../../src/shared/dates.js";
+
+const TOKENS = /marker-(id|secret|code|access|refresh)/;
+const STEPS = 48151;
+const MINUTES = 1337;
+const HEALTH_VALUES = new RegExp(`${STEPS}|${MINUTES}|marker-body`);
+
+const fakes = vi.hoisted(() => {
+  const fakes = {
+    keychain: new Map<string, string>(),
+    openBrowser: (_url: string) => {},
+    realFetch: globalThis.fetch,
+    reply: (_url: URL): Response => {
+      throw new Error("not ready");
+    },
+  };
+  // Before the imports, because the health client keeps the fetch it finds.
+  globalThis.fetch = async (input) =>
+    fakes.reply(new URL(input instanceof Request ? input.url : input));
+  return fakes;
+});
+
+vi.mock("../../src/shared/secrets.js", async (original) => ({
+  ...(await original<object>()),
+  keychain: {
+    get: async (name: string) => fakes.keychain.get(name) ?? null,
+    set: async (name: string, value: string) => {
+      fakes.keychain.set(name, value);
+    },
+    delete: async (name: string) => fakes.keychain.delete(name),
+  },
+}));
+vi.mock("node:child_process", async (original) => ({
+  ...(await original<object>()),
+  execFile: (_file: string, [url]: [string], done: (e: null) => void) => {
+    fakes.openBrowser(url);
+    done(null);
+  },
+}));
+
+let home: string;
+let failWith: (() => Response) | null;
+/** Everything written to stderr or the console. */
+let logs: string[];
+/** Everything the CLI printed as a normal answer. */
+let output: string[];
+
+beforeEach(() => {
+  home = join(mkdtempSync(join(tmpdir(), "stayhealthy-privacy-")), "data");
+  failWith = null;
+  logs = [];
+  output = [];
+  fakes.keychain.clear();
+  fakes.openBrowser = (url) => {
+    const { searchParams } = new URL(url);
+    const callback = new URL(searchParams.get("redirect_uri") ?? "");
+    callback.searchParams.set("code", "marker-code");
+    callback.searchParams.set("state", searchParams.get("state") ?? "");
+    void fakes.realFetch(callback);
+  };
+  vi.stubEnv("STAYHEALTHY_HOME", home);
+  vi.stubEnv("GOOGLE_CLIENT_ID", "marker-id");
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "marker-secret");
+  fakes.reply = googleReply;
+  for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+    vi.spyOn(console, method).mockImplementation((...args) => {
+      logs.push(args.map(String).join(" "));
+    });
+  }
+  vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+    logs.push(String(chunk));
+    return true;
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  rmSync(join(home, ".."), { recursive: true });
+});
+
+function googleReply(url: URL): Response {
+  if (url.pathname === "/token") {
+    return Response.json({
+      access_token: "marker-access",
+      refresh_token: "marker-refresh",
+      scope: GOOGLE_SCOPES.join(" "),
+      expires_in: 3599,
+    });
+  }
+  if (url.pathname === "/revoke") return new Response("{}");
+  if (failWith && !url.pathname.endsWith("/identity")) return failWith();
+
+  const now = new Date();
+  const [year, month, day] = localDate(now).split("-").map(Number);
+  const civilStartTime = { date: { year, month, day } };
+  if (url.pathname.endsWith("/pairedDevices")) {
+    return Response.json({
+      pairedDevices: [
+        { deviceType: "TRACKER", lastSyncTime: now.toISOString() },
+      ],
+    });
+  }
+  if (url.pathname.includes("/steps/")) {
+    return Response.json({
+      rollupDataPoints: [
+        { civilStartTime, steps: { countSum: String(STEPS) } },
+      ],
+    });
+  }
+  if (url.pathname.includes("/active-minutes/")) {
+    const activeMinutesRollupByActivityLevel = [
+      { activityLevel: "LIGHT", activeMinutesSum: String(MINUTES) },
+    ];
+    return Response.json({
+      rollupDataPoints: [
+        {
+          civilStartTime,
+          activeMinutes: { activeMinutesRollupByActivityLevel },
+        },
+      ],
+    });
+  }
+  if (url.pathname.includes("/sleep/")) {
+    return Response.json({
+      dataPoints: [
+        {
+          sleep: {
+            interval: {
+              startTime: now.toISOString(),
+              endTime: now.toISOString(),
+              endUtcOffset: `${-now.getTimezoneOffset() * 60}s`,
+            },
+            summary: { minutesAsleep: String(MINUTES) },
+          },
+        },
+      ],
+    });
+  }
+  return Response.json({});
+}
+
+/** Runs one command. A crash is logged as Node would print it. */
+async function cli(command: string, answer = "yes"): Promise<number> {
+  try {
+    return await run(command.split(" "), {
+      interactive: true,
+      ask: async () => answer,
+      out: (text) => output.push(text),
+      err: (text) => logs.push(text),
+    });
+  } catch (error) {
+    logs.push(inspectError(error));
+    return 1;
+  }
+}
+
+function inspectError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return [
+    error.stack,
+    error.message,
+    JSON.stringify(error),
+    error.cause ? inspectError(error.cause) : "",
+  ].join("\n");
+}
+
+async function callEveryTool() {
+  const db = openDatabase(home);
+  const server = createServer({
+    connector: openHealthConnector(db, process.env),
+    log: logToStderr,
+    now: () => new Date(),
+  });
+  const client = new Client({ name: "test", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const { tools } = await client.listTools();
+  const results = [];
+  for (const { name } of tools) {
+    results.push(await client.callTool({ name, arguments: {} }));
+  }
+  await client.close();
+  db.$client.close();
+  return results;
+}
+
+function expectNothingLeaked() {
+  expect(logs.join("\n")).not.toMatch(TOKENS);
+  expect(logs.join("\n")).not.toMatch(HEALTH_VALUES);
+  // The sign-in URL has to contain the client ID, which is not a secret.
+  const answers = output.join("\n").replace(/client_id=marker-id/g, "");
+  expect(answers).not.toMatch(TOKENS);
+}
+
+it("keeps tokens and health values out of logs in normal use", async () => {
+  expect(await cli("auth google")).toBe(0);
+  expect(await cli("consent ai grant")).toBe(0);
+  expect(await cli("consent ai status")).toBe(0);
+  expect(await cli("devices")).toBe(0);
+  expect(await cli("sync --days 3")).toBe(0);
+  await cli("mcp config");
+  const results = await callEveryTool();
+
+  // Otherwise this test would pass without any data to leak.
+  expect(output.join("\n")).toContain(String(STEPS));
+  expect(JSON.stringify(results)).toContain(String(MINUTES));
+  expect(results.filter((result) => result.isError)).toEqual([]);
+  expect(logs.join("\n")).toContain("get_sleep_summary");
+  expect(JSON.stringify(results)).not.toMatch(TOKENS);
+  for (const file of readdirSync(home)) {
+    expect(readFileSync(join(home, file), "latin1")).not.toMatch(TOKENS);
+  }
+
+  expect(await cli("consent ai revoke")).toBe(0);
+  expect(await cli("disconnect google --revoke")).toBe(0);
+  for (const file of readdirSync(home)) {
+    expect(readFileSync(join(home, file), "latin1")).not.toMatch(HEALTH_VALUES);
+  }
+  expect(await cli("auth google")).toBe(0);
+  expect(await cli("data delete-all", "delete")).toBe(0);
+  expect(fakes.keychain.size).toBe(0);
+  expect(existsSync(home)).toBe(false);
+  expectNothingLeaked();
+});
+
+it.each([
+  [
+    "refuses a request",
+    "unavailable",
+    () => new Response("marker-body marker-access", { status: 403 }),
+  ],
+  [
+    "sends malformed data",
+    "invalid_response",
+    () =>
+      Response.json({
+        pairedDevices: "marker-body",
+        rollupDataPoints: "marker-body",
+        dataPoints: "marker-body",
+      }),
+  ],
+])("keeps them out of errors when Google %s", async (_, code, reply) => {
+  await cli("auth google");
+  await cli("consent ai grant");
+  failWith = reply;
+
+  expect(await cli("devices")).toBe(1);
+  expect(await cli("sync --days 3")).toBe(1);
+  const results = await callEveryTool();
+
+  const failures = results.filter((result) => result.isError);
+  expect(failures.map((result) => result.structuredContent)).toEqual(
+    Array(3).fill(expect.objectContaining({ code })),
+  );
+  expect(JSON.stringify(results)).not.toMatch(TOKENS);
+  expect(JSON.stringify(results)).not.toMatch(HEALTH_VALUES);
+  expectNothingLeaked();
+});
+
+it("keeps them out of errors when data cannot be saved", async () => {
+  await cli("auth google");
+  await cli("consent ai grant");
+  const database = new Database(join(home, "stayhealthy.db"));
+  database.exec(
+    "CREATE TRIGGER fail BEFORE INSERT ON daily_data BEGIN SELECT RAISE(ABORT, 'full'); END",
+  );
+  database.close();
+
+  expect(await cli("sync --days 3")).toBe(1);
+  const results = await callEveryTool();
+
+  expect(JSON.stringify(results)).toContain("internal_error");
+  expect(JSON.stringify(results)).not.toMatch(HEALTH_VALUES);
+  expectNothingLeaked();
+});
