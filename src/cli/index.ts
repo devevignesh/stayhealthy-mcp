@@ -32,6 +32,7 @@ Commands:
   sync [--days 30]                 Fetch your daily data from Google Health
   source add file <path>           Add advice from a file you choose
   source list                      List your advice sources
+  source sync [name]               Read your sources' files again
   advice search [words]            Search your advice sources
   disconnect google [--revoke]     Remove the sign-in and synced health data
   data delete-all                  Delete everything StayHealthy stored on this Mac

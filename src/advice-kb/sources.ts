@@ -95,3 +95,17 @@ export function listSources(db: AppDatabase): SourceSummary[] {
     .all()
     .map((source) => ({ ...source, aiAccess: false }));
 }
+
+export function findSource(
+  db: AppDatabase,
+  name: string,
+): Result<typeof sources.$inferSelect, AdviceError> {
+  const source = db
+    .select()
+    .from(sources)
+    .where(eq(sources.name, normalizeName(name)))
+    .get();
+  return source
+    ? ok(source)
+    : adviceError("source_not_found", `No source is named "${name}".`);
+}

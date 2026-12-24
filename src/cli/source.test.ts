@@ -1,24 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type AdviceBase, openAdviceBase } from "../advice-kb/index.js";
-import { type AppDatabase, openDatabase } from "../db/connection.js";
+import { rmSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { setUpAdvice } from "../../tests/support/advice.js";
 import type { CliIo } from "./io.js";
 import { runSource } from "./source.js";
 
-let folder: string;
-let db: AppDatabase;
-let advice: AdviceBase;
-beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), "stayhealthy-"));
-  db = openDatabase(join(folder, "data"));
-  advice = openAdviceBase(db, () => new Date("2026-12-24T10:00:00Z"));
-});
-afterEach(() => {
-  db.$client.close();
-  rmSync(folder, { recursive: true });
-});
+const t = setUpAdvice();
 
 async function run(...args: string[]) {
   const out: string[] = [];
@@ -29,13 +15,13 @@ async function run(...args: string[]) {
     out: (text) => out.push(text),
     err: (text) => err.push(text),
   };
-  const code = await runSource(args, io, advice, folder);
+  const code = await runSource(args, io, t.advice, t.folder);
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 
 describe("source add and list", () => {
   it("adds a file given by relative path and lists it", async () => {
-    writeFileSync(join(folder, "walk.md"), "Walk after meals.");
+    t.file("walk.md", "Walk after meals.");
 
     const added = await run("add", "file", "walk.md", "--name", "My notes");
     expect(added).toMatchObject({ code: 0, err: "" });
@@ -60,10 +46,10 @@ describe("source add and list", () => {
   it.each(["javascript:alert(1)", "example.com"])(
     "refuses %s as a link",
     async (url) => {
-      writeFileSync(join(folder, "walk.md"), "Walk.");
+      t.file("walk.md", "Walk.");
       const result = await run("add", "file", "walk.md", "--url", url);
       expect(result.code).toBe(1);
-      expect(advice.listSources()).toEqual([]);
+      expect(t.advice.listSources()).toEqual([]);
     },
   );
 
@@ -79,5 +65,31 @@ describe("source add and list", () => {
     const result = await run(...args);
     expect(result.code).toBe(1);
     expect(result.err).toContain("Usage:");
+  });
+});
+
+describe("source sync", () => {
+  it("reports each source and fails if one failed", async () => {
+    await run("add", "file", t.file("a.md", "Walk."));
+    await run("add", "file", t.file("b.md", "Sleep."));
+    t.file("a.md", "Walk more.");
+    rmSync(`${t.folder}/b.md`);
+
+    const result = await run("sync");
+
+    expect(result.code).toBe(1);
+    expect(result.out).toContain(
+      "a: 0 added, 1 updated, 0 removed, 0 unchanged",
+    );
+    expect(result.err).toMatch(/^b: .*could not be read.*stored copy/s);
+    expect((await run("sync", "a")).code).toBe(0);
+  });
+
+  it("explains an unknown name and an empty list", async () => {
+    expect((await run("sync")).out).toContain("No enabled sources");
+    const unknown = await run("sync", "nope");
+    expect(unknown.code).toBe(1);
+    expect(unknown.err).toContain('No source is named "nope"');
+    expect((await run("sync", "a", "b")).err).toContain("Usage:");
   });
 });

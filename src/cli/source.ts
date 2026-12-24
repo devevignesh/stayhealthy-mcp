@@ -1,13 +1,18 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type { AdviceBase, SourceSummary } from "../advice-kb/index.js";
+import type {
+  AdviceBase,
+  AdviceError,
+  SourceSummary,
+} from "../advice-kb/index.js";
 import type { CliIo } from "./io.js";
 import { printableLine } from "./printable.js";
 
 const USAGE = `Usage: npm run cli -- source <command>
 
   add file <path> [--name <name>] [--author <name>] [--url <link>]
-  list`;
+  list
+  sync [name]`;
 
 /** Relative paths start at the given folder. */
 export async function runSource(
@@ -19,6 +24,7 @@ export async function runSource(
   const [command, ...rest] = args;
   if (command === "add") return add(rest, io, advice, folder);
   if (command === "list" && rest.length === 0) return list(io, advice);
+  if (command === "sync" && rest.length <= 1) return sync(rest[0], io, advice);
   return usage(io);
 }
 
@@ -62,10 +68,7 @@ function add(
     ...parsed.values,
     path: resolve(folder, path),
   });
-  if (!added.ok) {
-    io.err(printableLine(added.error.message));
-    return 1;
-  }
+  if (!added.ok) return fail(io, added.error);
   const { name, counts } = added.value;
   io.out(`Added "${name}" with ${items(counts.added)}.`);
   return 0;
@@ -92,4 +95,34 @@ function describe(source: SourceSummary): string {
     `  Last sync: ${new Date(source.syncedAt).toLocaleString()}`,
     `  AI access: ${source.aiAccess ? "on" : "off"}`,
   ].join("\n");
+}
+
+function sync(name: string | undefined, io: CliIo, advice: AdviceBase): number {
+  const synced = advice.sync(name);
+  if (!synced.ok) return fail(io, synced.error);
+  const { sources, erased } = synced.value;
+  if (sources.length === 0) io.out("No enabled sources to sync.");
+  for (const source of sources) {
+    const title = printableLine(source.name);
+    if (source.result.ok) {
+      const { added, updated, removed, unchanged } = source.result.value;
+      io.out(
+        `${title}: ${added} added, ${updated} updated, ${removed} removed, ${unchanged} unchanged`,
+      );
+    } else {
+      io.err(
+        `${title}: ${printableLine(source.result.error.message)} The stored copy is unchanged.`,
+      );
+    }
+  }
+  if (!erased) io.err(NOT_ERASED);
+  return erased && sources.every(({ result }) => result.ok) ? 0 : 1;
+}
+
+const NOT_ERASED =
+  "The old text is no longer used, but another program keeps a trace of it in the database's log. Quit Claude and any database viewer to clear it.";
+
+function fail(io: CliIo, error: AdviceError): number {
+  io.err(printableLine(error.message));
+  return 1;
 }

@@ -12,7 +12,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 ## Phase 6: Manage sources
 
 - [x] **T19** JSON files
-- [ ] **T20** Sync
+- [x] **T20** Sync
 - [ ] **T21** Topics and labels
 - [ ] **T22** Disable, hide and remove
 
