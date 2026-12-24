@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import { basename, extname } from "node:path";
 import { ok, type Result } from "../shared/result.js";
+import { parseAdviceJson } from "./json-format.js";
 import { type AdviceError, adviceError, type ImportBatch } from "./store.js";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -14,16 +15,20 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 /** Reads a whole advice file. Never changes it or follows links inside it. */
 export function readAdviceFile(path: string): Result<ImportBatch, AdviceError> {
   const type = extname(path).toLowerCase();
-  if (type !== ".md" && type !== ".txt") {
+  if (type !== ".md" && type !== ".txt" && type !== ".json") {
     return adviceError(
       "unsupported_file",
-      `${path} is not a .md or .txt file.`,
+      `${path} is not a .md, .txt or .json file.`,
     );
   }
   const text = readText(path);
   if (!text.ok) return text;
   if (text.value.trim() === "") {
     return adviceError("invalid_format", `${path} has no text.`);
+  }
+  if (type === ".json") {
+    const items = parseAdviceJson(text.value);
+    return items.ok ? ok({ complete: true, items: items.value }) : items;
   }
   return ok({
     complete: true,

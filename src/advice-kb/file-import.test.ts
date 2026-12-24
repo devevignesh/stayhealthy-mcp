@@ -98,3 +98,37 @@ describe("text files", () => {
     expect(db.select().from(documents).all()).toHaveLength(2);
   });
 });
+
+describe("JSON files", () => {
+  const json = (...items: object[]) =>
+    file(
+      "tips.json",
+      JSON.stringify({ format: "stayhealthy-advice", version: 1, items }),
+    );
+
+  it("imports every entry", () => {
+    const path = json(
+      { id: "a", documents: ["Walk first.", "Then rest."] },
+      { id: "b", documents: ["Sleep."] },
+    );
+    expect(base().addFile({ path })).toMatchObject({
+      value: { name: "tips", counts: { added: 2 } },
+    });
+    expect(base().search({ text: "rest" }).items[0]?.text).toBe(
+      "Walk first.\n\nThen rest.",
+    );
+  });
+
+  it.each([
+    [{ id: "b", documents: [] }, "invalid_format"],
+    [{ id: "b", documents: ["a".repeat(50_001)] }, "item_too_large"],
+  ])("saves nothing when one entry is wrong", (bad, code) => {
+    const path = json({ id: "a", documents: ["Walk."] }, bad);
+    const added = base().addFile({ path });
+    expect(added).toMatchObject({
+      error: { code, message: expect.stringContaining('"b"') },
+    });
+    expect(db.select().from(sources).all()).toEqual([]);
+    expect(db.select().from(documents).all()).toEqual([]);
+  });
+});
