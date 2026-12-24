@@ -1,11 +1,17 @@
 import { parseArgs } from "node:util";
-import type { AdviceBase, AdviceItem } from "../advice-kb/index.js";
+import {
+  type AdviceBase,
+  type AdviceItem,
+  TOPICS,
+} from "../advice-kb/index.js";
 import type { CliIo } from "./io.js";
 import { printable, printableLine } from "./printable.js";
 
 const USAGE = `Usage: npm run cli -- advice <command>
 
-  search [words] [--source <name>]   --source can be repeated`;
+  search [words] [--source <name>] [--topic <topic>]
+
+  --source can be repeated. Topics: ${TOPICS.join(", ")}`;
 
 export async function runAdvice(
   args: readonly string[],
@@ -27,7 +33,10 @@ function parseSearch(args: readonly string[]) {
     return parseArgs({
       args: [...args],
       allowPositionals: true,
-      options: { source: { type: "string", multiple: true } },
+      options: {
+        source: { type: "string", multiple: true },
+        topic: { type: "string" },
+      },
     });
   } catch {
     return null;
@@ -41,9 +50,12 @@ function search(
 ): number {
   const parsed = parseSearch(args);
   if (!parsed) return usage(io);
+  const topic = TOPICS.find((name) => name === parsed.values.topic);
+  if (parsed.values.topic !== undefined && !topic) return usage(io);
   const results = advice.search({
     text: parsed.positionals.join(" "),
     sources: parsed.values.source,
+    topic,
   });
   if (results.unknownSources.length > 0) {
     for (const name of results.unknownSources) {
@@ -71,6 +83,20 @@ function search(
   return 0;
 }
 
+function hints(item: AdviceItem): string[] {
+  const found = [
+    ["topics", item.topics],
+    ["ages", item.ageMentions],
+    ["clinical words", item.clinicalTerms],
+  ] as const;
+  const text = found
+    .filter(([, words]) => words.length > 0)
+    .map(
+      ([label, words]) => `${label}: ${words.map(printableLine).join(", ")}`,
+    );
+  return text.length > 0 ? [`  Automatic hints: ${text.join("; ")}`] : [];
+}
+
 function describe(item: AdviceItem): string {
   const given = (value: string | null) => printableLine(value ?? "not given");
   return [
@@ -82,6 +108,7 @@ function describe(item: AdviceItem): string {
     ...(item.attribution === "user_supplied"
       ? ["  From your file. StayHealthy cannot confirm who wrote it."]
       : []),
+    ...hints(item),
     ...(item.truncated ? ["  Excerpt only:"] : []),
     // The border keeps imported text from passing for StayHealthy's own.
     ...printable(item.text)

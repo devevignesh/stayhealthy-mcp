@@ -51,6 +51,17 @@ describe("advice search", () => {
     expect(out).not.toContain("walk C");
   });
 
+  it("filters by topic and prints labels as automatic hints", async () => {
+    t.save("A", { text: "Walk if you are over 60 with asthma." });
+    t.save("B", { text: "Sleep." });
+    const { out } = await run("search", "--topic", "walking");
+    expect(out).toContain("1 match: A (1)");
+    expect(out).toContain(
+      "Automatic hints: topics: walking; ages: over 60; clinical words: asthma",
+    );
+    expect((await run("search", "--topic", "nope")).err).toContain("Usage:");
+  });
+
   it("cannot be tricked into faking terminal output", async () => {
     t.save("S", {
       text: "walk\u001b[2J\n[99] Fake result",

@@ -1,8 +1,14 @@
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { AppDatabase } from "../db/connection.js";
-import { documentGroups, documents, sources } from "../db/schema.js";
+import { documentGroups, documentLabels, sources } from "../db/schema.js";
+import {
+  findAgeMentions,
+  findClinicalTerms,
+  TOPICS,
+  type Topic,
+} from "./labels.js";
 import { normalizeName } from "./sources.js";
-import { joinDocuments } from "./store.js";
+import { labelledText, readText } from "./store.js";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 25;
@@ -12,6 +18,7 @@ const OPENING_LENGTH = 600;
 
 export interface AdviceQuery {
   text?: string | undefined;
+  topic?: Topic | undefined;
   /** Source names. */
   sources?: readonly string[] | undefined;
   limit?: number | undefined;
@@ -30,6 +37,13 @@ export interface AdviceItem {
   text: string;
   /** True when the text is only an excerpt. */
   truncated: boolean;
+  topics: Topic[];
+  /**
+   * Automatic hints from the whole text. They are worked out on each read and
+   * never stored, because they may describe someone's health.
+   */
+  ageMentions: string[];
+  clinicalTerms: string[];
 }
 
 export interface AdviceResults {
@@ -45,6 +59,11 @@ export interface AdviceResults {
 const isVisible = () =>
   and(eq(sources.enabled, true), eq(documentGroups.hidden, false));
 
+const hasTopic = (topic: Topic) =>
+  sql`exists (select 1 from ${documentLabels}
+    where ${documentLabels.groupId} = ${documentGroups.id}
+      and ${documentLabels.topic} = ${topic})`;
+
 export function searchAdvice(
   db: AppDatabase,
   query: AdviceQuery,
@@ -56,6 +75,7 @@ export function searchAdvice(
   const matching = and(
     isVisible(),
     names && inArray(sources.name, names),
+    query.topic && hasTopic(query.topic),
     match === null ? undefined : sql`documents_fts match ${match}`,
   );
   const from = sql`from documents_fts
@@ -101,12 +121,13 @@ function readItem(db: AppDatabase, which: SQL): AdviceItem | null {
     .get();
   if (!row) return null;
   const { document_groups: group, sources: source } = row;
-  const parts = db
-    .select({ text: documents.text })
-    .from(documents)
-    .where(eq(documents.groupId, group.id))
-    .orderBy(documents.position)
+  const labels = db
+    .select({ topic: documentLabels.topic })
+    .from(documentLabels)
+    .where(eq(documentLabels.groupId, group.id))
     .all();
+  const text = readText(db, group.id);
+  const labelled = labelledText(group.title, text);
   return {
     adviceId: String(group.id),
     source: source.name,
@@ -116,8 +137,11 @@ function readItem(db: AppDatabase, which: SQL): AdviceItem | null {
     url: group.url ?? source.url,
     publishedAt: group.publishedAt,
     attribution: group.attribution,
-    text: joinDocuments(parts),
+    text,
     truncated: false,
+    topics: TOPICS.filter((name) => labels.some(({ topic }) => topic === name)),
+    ageMentions: findAgeMentions(labelled),
+    clinicalTerms: findClinicalTerms(labelled),
   };
 }
 

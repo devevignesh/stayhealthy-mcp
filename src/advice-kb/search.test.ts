@@ -31,6 +31,9 @@ describe("search", () => {
       attribution: "user_supplied",
       text: "Walk 7000 steps a day.",
       truncated: false,
+      topics: ["walking"],
+      ageMentions: [],
+      clinicalTerms: [],
     });
     expect(results.matchesBySource).toEqual([
       { source: "Coach B", matches: 1 },

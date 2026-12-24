@@ -1,7 +1,13 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import type { AppDatabase } from "../db/connection.js";
-import { documentGroups, documents, sources } from "../db/schema.js";
+import {
+  documentGroups,
+  documentLabels,
+  documents,
+  sources,
+} from "../db/schema.js";
 import { err, ok, type Result } from "../shared/result.js";
+import { TOPIC_RULES_VERSION, topicsIn } from "./labels.js";
 
 export const MAX_ITEM_CHARACTERS = 50_000;
 
@@ -146,7 +152,7 @@ function saveItem(
       .get().id;
   } else {
     db.update(documentGroups)
-      .set({ ...details, topicRules: 0 })
+      .set(details)
       .where(eq(documentGroups.id, id))
       .run();
     db.delete(documents).where(eq(documents.groupId, id)).run();
@@ -163,9 +169,11 @@ function saveItem(
       })
       .run();
   }
+  const text = joinDocuments(parts);
   db.$client
     .prepare("INSERT INTO documents_fts (rowid, title, text) VALUES (?, ?, ?)")
-    .run(id, item.title ?? "", joinDocuments(parts));
+    .run(id, item.title ?? "", text);
+  saveTopics(db, id, item.title, text);
   return stored ? "updated" : "added";
 }
 
@@ -195,8 +203,57 @@ function isSame(
   );
 }
 
+/** Titles count too, because they often name the topic. */
+export const labelledText = (title: string | null, text: string) =>
+  `${title ?? ""}\n\n${text}`;
+
+function saveTopics(
+  db: AppDatabase,
+  groupId: number,
+  title: string | null,
+  text: string,
+): void {
+  db.delete(documentLabels).where(eq(documentLabels.groupId, groupId)).run();
+  for (const topic of topicsIn(labelledText(title, text))) {
+    db.insert(documentLabels).values({ groupId, topic }).run();
+  }
+  db.update(documentGroups)
+    .set({ topicRules: TOPIC_RULES_VERSION })
+    .where(eq(documentGroups.id, groupId))
+    .run();
+}
+
+/** Redoes topics that were saved by an earlier version of the rules. */
+export function refreshTopics(db: AppDatabase): void {
+  const outdated = () =>
+    db
+      .select({ id: documentGroups.id, title: documentGroups.title })
+      .from(documentGroups)
+      .where(ne(documentGroups.topicRules, TOPIC_RULES_VERSION))
+      .all();
+  // Most starts have nothing to do and should not lock the database.
+  if (outdated().length === 0) return;
+  inTransaction(db, () => {
+    for (const { id, title } of outdated()) {
+      saveTopics(db, id, title, readText(db, id));
+    }
+    return ok(null);
+  });
+}
+
+export function readText(db: AppDatabase, groupId: number): string {
+  return joinDocuments(
+    db
+      .select({ text: documents.text })
+      .from(documents)
+      .where(eq(documents.groupId, groupId))
+      .orderBy(documents.position)
+      .all(),
+  );
+}
+
 /** The text of an item as it is searched and measured. */
-export function joinDocuments(parts: readonly { text: string }[]): string {
+function joinDocuments(parts: readonly { text: string }[]): string {
   return parts.map(({ text }) => text).join("\n\n");
 }
 
