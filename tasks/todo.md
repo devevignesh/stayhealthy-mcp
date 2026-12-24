@@ -1,0 +1,34 @@
+# health-connector checklist
+
+Details and acceptance criteria: [plan.md](plan.md)
+
+## Phase 1: Prove access
+
+- [ ] T1: Project setup
+- [ ] T2: Sign in to Google Health
+- [ ] **Checkpoint A: real account**
+
+## Phase 2: Device status in Claude
+
+- [ ] T3: Database and consent
+- [ ] T4: MCP shell with `get_connection_status`
+- [ ] T5: Google Health client and `cli devices`
+- [ ] T6: Consent gate and `get_device_status`
+- [ ] **Checkpoint B: Claude sees the device**
+
+## Phase 3: Activity
+
+- [ ] T7: Sync daily steps
+- [ ] T8: Cached reads
+- [ ] T9: Add active minutes
+- [ ] T10: `get_activity_summary`
+- [ ] **Checkpoint C: real activity data**
+
+## Phase 4: Sleep and cleanup
+
+- [ ] T11: Sync sleep
+- [ ] T12: `get_sleep_summary`
+- [ ] T13: Disconnect Google
+- [ ] T14: Delete all local data
+- [ ] T15: Final checks and setup guide
+- [ ] **Checkpoint D: module complete**
