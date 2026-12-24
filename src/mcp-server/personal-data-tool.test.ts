@@ -15,7 +15,11 @@ import {
 import { createServer } from "./server.js";
 import type { LogEntry } from "./tool.js";
 
-const PERSONAL_DATA_TOOLS = ["get_device_status", "get_activity_summary"];
+const PERSONAL_DATA_TOOLS = [
+  "get_device_status",
+  "get_activity_summary",
+  "get_sleep_summary",
+];
 
 let directory: string;
 let db: AppDatabase;

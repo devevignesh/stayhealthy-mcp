@@ -27,7 +27,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 ## Phase 4: Sleep and cleanup
 
 - [x] T11: Sync sleep
-- [ ] T12: `get_sleep_summary`
+- [x] T12: `get_sleep_summary`
 - [ ] T13: Disconnect Google
 - [ ] T14: Delete all local data
 - [ ] T15: Final checks and setup guide

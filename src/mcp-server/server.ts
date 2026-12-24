@@ -4,6 +4,7 @@ import type { LogEntry } from "./tool.js";
 import { registerActivitySummary } from "./tools/activity-summary.js";
 import { registerConnectionStatus } from "./tools/connection-status.js";
 import { registerDeviceStatus } from "./tools/device-status.js";
+import { registerSleepSummary } from "./tools/sleep-summary.js";
 
 export interface ServerDeps {
   connector: HealthConnector;
@@ -16,5 +17,6 @@ export function createServer(deps: ServerDeps): McpServer {
   registerConnectionStatus(server, deps);
   registerDeviceStatus(server, deps);
   registerActivitySummary(server, deps);
+  registerSleepSummary(server, deps);
   return server;
 }
