@@ -4,7 +4,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 
 ## Phase 1: Prove access
 
-- [ ] T1: Project setup
+- [x] T1: Project setup
 - [ ] T2: Sign in to Google Health
 - [ ] **Checkpoint A: real account**
 
