@@ -8,12 +8,14 @@ import { SetupError } from "../shared/setup-error.js";
 import { runAuth } from "./auth.js";
 import { runConsent } from "./consent.js";
 import { askOn, type CliIo } from "./io.js";
+import { runMcp } from "./mcp.js";
 
 const USAGE = `Usage: npm run cli -- <command>
 
 Commands:
   auth google                      Sign in to Google Health
   consent ai grant|revoke|status   Control whether an AI client can read your data
+  mcp config                       Print the Claude Desktop configuration
 
 Options:
   -h, --help                       Show this help`;
@@ -56,6 +58,7 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
       ),
     );
   }
+  if (command === "mcp") return runMcp(args, io, process.env);
   if (command !== undefined) {
     io.err(`Unknown command: ${command}\n`);
   }

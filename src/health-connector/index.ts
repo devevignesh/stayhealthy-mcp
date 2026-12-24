@@ -11,6 +11,12 @@ export {
   type TokenStore,
 } from "./auth/token-store.js";
 export {
+  type ConnectionStatus,
+  createHealthConnector,
+  type HealthConnector,
+  type HealthFeature,
+} from "./connector.js";
+export {
   AI_CONSENT,
   type ConsentLog,
   createConsentLog,

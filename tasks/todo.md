@@ -11,7 +11,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 ## Phase 2: Device status in Claude
 
 - [x] T3: Database and consent
-- [ ] T4: MCP shell with `get_connection_status`
+- [x] T4: MCP shell with `get_connection_status`
 - [ ] T5: Google Health client and `cli devices`
 - [ ] T6: Consent gate and `get_device_status`
 - [ ] **Checkpoint B: Claude sees the device**
