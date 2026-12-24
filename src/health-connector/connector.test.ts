@@ -1,9 +1,26 @@
-import { describe, expect, it } from "vitest";
-import type { AppDatabase } from "../db/connection.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type AppDatabase, openDatabase } from "../db/connection.js";
+import { addDays, dateParts, formatDate, lastDays } from "../shared/dates.js";
 import { err, ok } from "../shared/result.js";
 import type { HealthClient } from "./api/client.js";
 import { GOOGLE_SCOPES } from "./auth/oauth.js";
 import { createHealthConnector } from "./connector.js";
+
+const NOW = new Date(2026, 11, 24, 12);
+
+let directory: string;
+let db: AppDatabase;
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), "stayhealthy-connector-"));
+  db = openDatabase(directory);
+});
+afterEach(() => {
+  db.$client.close();
+  rmSync(directory, { recursive: true });
+});
 
 function connectorWith(options: {
   scopes?: string[];
@@ -26,9 +43,8 @@ function connectorWith(options: {
     },
     consent: { hasAiConsent: () => false },
     client: { request: options.get ?? (async () => err("not_connected")) },
-    // These tests read no daily data.
-    db: undefined as unknown as AppDatabase,
-    now: () => new Date(),
+    db,
+    now: () => NOW,
   });
 }
 
@@ -61,4 +77,78 @@ describe("health connector", () => {
       err("not_connected"),
     );
   });
+
+  it("splits 30 days of active minutes with no gap or overlap", async () => {
+    const google = fakeGoogle();
+    const connector = connectorWith({ get: google.request });
+    const result = await connector.getDailyActiveMinutes(lastDays(30, NOW));
+
+    expect(google.ranges["active-minutes"]).toEqual([
+      { from: "2026-11-25", until: "2026-12-09" },
+      { from: "2026-12-09", until: "2026-12-23" },
+      { from: "2026-12-23", until: "2026-12-25" },
+    ]);
+    const days = result.ok ? result.value.days : [];
+    expect(days).toHaveLength(30);
+    expect(days[0]).toEqual({
+      date: "2026-11-25",
+      status: "recorded",
+      light: 60,
+      moderate: 0,
+      vigorous: 0,
+    });
+  });
+
+  it.each([
+    ["steps", "activeMinutes", "active-minutes"],
+    ["activeMinutes", "steps", "steps"],
+  ] as const)(
+    "keeps %s when %s cannot be synced",
+    async (kept, lost, fails) => {
+      const google = fakeGoogle(fails);
+      const result = await connectorWith({ get: google.request }).sync(3);
+
+      expect(result[lost]).toEqual(err("unavailable"));
+      expect(result[kept]).toMatchObject({
+        ok: true,
+        value: { days: [{ status: "recorded" }, {}, {}] },
+      });
+    },
+  );
 });
+
+/** Answers with the same values for every day. */
+function fakeGoogle(fails?: string) {
+  const ranges: Record<string, { from: string; until: string }[]> = {};
+  const request: HealthClient["request"] = async ({ path, body, schema }) => {
+    const type = path.split("/")[1];
+    if (!type) return ok(schema.parse({ pairedDevices: [] }));
+    if (type === fails) return err("unavailable");
+
+    const { start, end } = (
+      body as { range: Record<"start" | "end", { date: DateParts }> }
+    ).range;
+    const toText = ({ year, month, day }: DateParts) =>
+      formatDate(year, month, day);
+    const from = toText(start.date);
+    const until = toText(end.date);
+    ranges[type] = [...(ranges[type] ?? []), { from, until }];
+
+    const rollupDataPoints = [];
+    for (let date = from; date < until; date = addDays(date, 1)) {
+      rollupDataPoints.push({
+        civilStartTime: { date: dateParts(date) },
+        steps: { countSum: "5000" },
+        activeMinutes: {
+          activeMinutesRollupByActivityLevel: [
+            { activityLevel: "LIGHT", activeMinutesSum: "60" },
+          ],
+        },
+      });
+    }
+    return ok(schema.parse({ rollupDataPoints }));
+  };
+  return { ranges, request };
+}
+
+type DateParts = ReturnType<typeof dateParts>;

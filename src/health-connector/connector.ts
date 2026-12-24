@@ -6,7 +6,13 @@ import { type DeviceStatus, fetchDevices } from "./api/devices.js";
 import { GOOGLE_SCOPES } from "./auth/oauth.js";
 import type { TokenStore } from "./auth/token-store.js";
 import type { ConsentLog } from "./consent.js";
-import { type DailySteps, STEPS } from "./daily/metrics.js";
+import {
+  ACTIVE_MINUTES,
+  type DailyActiveMinutes,
+  type DailyMetric,
+  type DailySteps,
+  STEPS,
+} from "./daily/metrics.js";
 import { type DailySeries, readSeries } from "./daily/read.js";
 import { syncMetric } from "./daily/sync.js";
 
@@ -27,9 +33,16 @@ export interface HealthConnector {
   getDailySteps(
     range: DateRange,
   ): Promise<Result<DailySeries<DailySteps>, HealthError>>;
-  /** Fetches the last days again, even if they are stored. */
+  getDailyActiveMinutes(
+    range: DateRange,
+  ): Promise<Result<DailySeries<DailyActiveMinutes>, HealthError>>;
+  /**
+   * Fetches the last days again, even if they are stored. Each kind of data
+   * succeeds or fails on its own.
+   */
   sync(days: number): Promise<{
     steps: Result<DailySeries<DailySteps>, HealthError>;
+    activeMinutes: Result<DailySeries<DailyActiveMinutes>, HealthError>;
   }>;
 }
 
@@ -46,6 +59,11 @@ export function createHealthConnector(deps: {
   db: AppDatabase;
   now(): Date;
 }): HealthConnector {
+  async function resync<V>(metric: DailyMetric<V>, range: DateRange) {
+    const synced = await syncMetric(deps, metric, range);
+    return synced.ok ? readSeries(deps, metric, range) : synced;
+  }
+
   return {
     hasAiConsent: () => deps.consent.hasAiConsent(),
     async getConnectionStatus() {
@@ -63,11 +81,12 @@ export function createHealthConnector(deps: {
     },
     getDeviceStatus: () => fetchDevices(deps.client),
     getDailySteps: (range) => readSeries(deps, STEPS, range),
+    getDailyActiveMinutes: (range) => readSeries(deps, ACTIVE_MINUTES, range),
     async sync(days) {
       const range = lastDays(days, deps.now());
-      const synced = await syncMetric(deps, STEPS, range);
       return {
-        steps: synced.ok ? await readSeries(deps, STEPS, range) : synced,
+        steps: await resync(STEPS, range),
+        activeMinutes: await resync(ACTIVE_MINUTES, range),
       };
     },
   };

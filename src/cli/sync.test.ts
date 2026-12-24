@@ -1,13 +1,14 @@
 import { expect, it } from "vitest";
-import type { DailySteps, HealthError } from "../health-connector/index.js";
-import { err, ok, type Result } from "../shared/result.js";
+import { err, ok } from "../shared/result.js";
 import type { CliIo } from "./io.js";
-import { runSync } from "./sync.js";
+import { runSync, type SyncDeps } from "./sync.js";
 
-async function sync(
-  args: string[],
-  days: Result<DailySteps[], HealthError> = ok([]),
-) {
+type Synced = Awaited<ReturnType<SyncDeps["sync"]>>;
+
+const series = <Day>(days: Day[]) =>
+  ok({ days, asOf: "2026-12-24T12:00:00.000Z", stale: false });
+
+async function sync(args: string[], results: Partial<Synced> = {}) {
   const out: string[] = [];
   const errors: string[] = [];
   const requested: number[] = [];
@@ -18,34 +19,44 @@ async function sync(
     ask: async () => "",
   };
   const code = await runSync(args, io, {
-    async sync(count) {
-      requested.push(count);
-      return {
-        steps: days.ok
-          ? ok({ days: days.value, asOf: "2026-12-24T12:00:00Z", stale: false })
-          : days,
-      };
+    async sync(days) {
+      requested.push(days);
+      return { steps: series([]), activeMinutes: series([]), ...results };
     },
   });
   return { code, out: out.join("\n"), err: errors.join("\n"), requested };
 }
 
 it("prints every day with its status", async () => {
-  const { code, out, requested } = await sync(
-    ["--days", "4"],
-    ok([
+  const { code, out, requested } = await sync(["--days", "4"], {
+    steps: series([
       { date: "2026-12-21", status: "not_worn" },
       { date: "2026-12-22", status: "not_synced" },
       { date: "2026-12-23", status: "recorded", steps: 0 },
       { date: "2026-12-24", status: "in_progress", steps: 1234 },
     ]),
-  );
+    activeMinutes: series([
+      {
+        date: "2026-12-23",
+        status: "recorded",
+        light: 90,
+        moderate: 20,
+        vigorous: 5,
+      },
+      { date: "2026-12-24", status: "in_progress" },
+    ]),
+  });
   expect(code).toBe(0);
   expect(requested).toEqual([4]);
-  expect(out).toContain("2026-12-21  not worn");
-  expect(out).toContain("2026-12-22  not synced");
-  expect(out).toContain("2026-12-23  0 steps");
-  expect(out).toContain("2026-12-24  1234 steps (so far)");
+  expect(out).toBe(`Steps
+2026-12-21  not worn
+2026-12-22  not synced
+2026-12-23  0 steps
+2026-12-24  1234 steps (so far)
+
+Active minutes
+2026-12-23  90 light, 20 moderate, 5 vigorous
+2026-12-24  no data yet today`);
 });
 
 it("defaults to 30 days", async () => {
@@ -65,8 +76,16 @@ it.each([
   expect(requested).toEqual([]);
 });
 
-it("explains a failure", async () => {
-  const { code, err: text } = await sync([], err("reauth_required"));
+it("explains a failure and still prints the data that synced", async () => {
+  const {
+    code,
+    out,
+    err: text,
+  } = await sync([], {
+    steps: err("reauth_required"),
+    activeMinutes: series([{ date: "2026-12-22", status: "not_worn" }]),
+  });
   expect(code).toBe(1);
-  expect(text).toContain("auth google");
+  expect(text).toMatch(/^Steps: .*sign-in has expired[\s\S]*auth google/);
+  expect(out).toContain("2026-12-22  not worn");
 });
