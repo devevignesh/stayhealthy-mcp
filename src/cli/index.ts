@@ -12,6 +12,7 @@ import {
 } from "../health-connector/index.js";
 import { keychain } from "../shared/secrets.js";
 import { SetupError } from "../shared/setup-error.js";
+import { runAdvice } from "./advice.js";
 import { runAuth } from "./auth.js";
 import { runConsent } from "./consent.js";
 import { runData } from "./data.js";
@@ -31,6 +32,7 @@ Commands:
   sync [--days 30]                 Fetch your daily data from Google Health
   source add file <path>           Add advice from a file you choose
   source list                      List your advice sources
+  advice search [words]            Search your advice sources
   disconnect google [--revoke]     Remove the sign-in and synced health data
   data delete-all                  Delete everything StayHealthy stored on this Mac
   mcp config                       Print the Claude Desktop configuration
@@ -96,6 +98,15 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
         io,
         openAdviceBase(db, () => new Date()),
         startFolder(process.env),
+      ),
+    );
+  }
+  if (command === "advice") {
+    return withDatabase((db) =>
+      runAdvice(
+        args,
+        io,
+        openAdviceBase(db, () => new Date()),
       ),
     );
   }

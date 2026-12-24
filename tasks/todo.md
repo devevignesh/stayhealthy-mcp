@@ -6,7 +6,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 
 - [x] **T16** Storage that really deletes
 - [x] **T17** Add and list text files
-- [ ] **T18** Search
+- [x] **T18** Search
 - [ ] **Checkpoint E: your own file**
 
 ## Phase 6: Manage sources
