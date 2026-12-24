@@ -31,7 +31,7 @@ export async function fetchDevices(
   const seen = new Set<string>();
   let pageToken: string | undefined;
   do {
-    const page = await client.get({
+    const page = await client.request({
       path: "pairedDevices",
       query: { pageSize: "100", ...(pageToken ? { pageToken } : {}) },
       scope: GOOGLE_SCOPES[2],

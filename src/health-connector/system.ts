@@ -14,5 +14,7 @@ export function openHealthConnector(
     store,
     consent: createConsentLog(db, systemDeps.now),
     client: createHealthClient({ store, ...systemDeps }),
+    db,
+    now: systemDeps.now,
   });
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AppDatabase } from "../db/connection.js";
 import { err, ok } from "../shared/result.js";
 import type { HealthClient } from "./api/client.js";
 import { GOOGLE_SCOPES } from "./auth/oauth.js";
@@ -6,7 +7,7 @@ import { createHealthConnector } from "./connector.js";
 
 function connectorWith(options: {
   scopes?: string[];
-  get?: HealthClient["get"];
+  get?: HealthClient["request"];
 }) {
   const { scopes } = options;
   return createHealthConnector({
@@ -24,7 +25,10 @@ function connectorWith(options: {
           : null,
     },
     consent: { hasAiConsent: () => false },
-    client: { get: options.get ?? (async () => err("not_connected")) },
+    client: { request: options.get ?? (async () => err("not_connected")) },
+    // These tests read no daily data.
+    db: undefined as unknown as AppDatabase,
+    now: () => new Date(),
   });
 }
 

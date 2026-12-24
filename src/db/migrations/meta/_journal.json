@@ -8,6 +8,13 @@
       "when": 1798100615959,
       "tag": "0000_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798105716095,
+      "tag": "0001_daily_data",
+      "breakpoints": true
     }
   ]
 }

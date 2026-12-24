@@ -6,7 +6,7 @@ Details and acceptance criteria: [plan.md](plan.md)
 
 - [x] T1: Project setup
 - [x] T2: Sign in to Google Health
-- [ ] **Checkpoint A: real account** (sign-in and refresh work; the "In production" check is still open)
+- [x] **Checkpoint A: real account** (the "In production" check moved to Checkpoint D)
 
 ## Phase 2: Device status in Claude
 
@@ -14,11 +14,11 @@ Details and acceptance criteria: [plan.md](plan.md)
 - [x] T4: MCP shell with `get_connection_status`
 - [x] T5: Google Health client and `cli devices`
 - [x] T6: Consent gate and `get_device_status`
-- [ ] **Checkpoint B: Claude sees the device**
+- [x] **Checkpoint B: Claude sees the device**
 
 ## Phase 3: Activity
 
-- [ ] T7: Sync daily steps
+- [x] T7: Sync daily steps
 - [ ] T8: Cached reads
 - [ ] T9: Add active minutes
 - [ ] T10: `get_activity_summary`

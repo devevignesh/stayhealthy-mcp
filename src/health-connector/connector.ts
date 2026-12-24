@@ -1,9 +1,14 @@
-import type { Result } from "../shared/result.js";
+import type { AppDatabase } from "../db/connection.js";
+import { lastDays } from "../shared/dates.js";
+import { ok, type Result } from "../shared/result.js";
 import type { HealthClient, HealthError } from "./api/client.js";
 import { type DeviceStatus, fetchDevices } from "./api/devices.js";
 import { GOOGLE_SCOPES } from "./auth/oauth.js";
 import type { TokenStore } from "./auth/token-store.js";
 import type { ConsentLog } from "./consent.js";
+import { type DailySteps, STEPS } from "./daily/metrics.js";
+import { readDays } from "./daily/read.js";
+import { syncMetric } from "./daily/sync.js";
 
 export type HealthFeature = "activity" | "sleep" | "devices";
 
@@ -19,6 +24,8 @@ export interface HealthConnector {
   hasAiConsent(): boolean;
   getConnectionStatus(): Promise<ConnectionStatus>;
   getDeviceStatus(): Promise<Result<DeviceStatus[], HealthError>>;
+  /** Fetches the last days again, even if they are stored. */
+  sync(days: number): Promise<{ steps: Result<DailySteps[], HealthError> }>;
 }
 
 const SCOPE_FEATURES: [(typeof GOOGLE_SCOPES)[number], HealthFeature][] = [
@@ -31,6 +38,8 @@ export function createHealthConnector(deps: {
   store: Pick<TokenStore, "load">;
   consent: Pick<ConsentLog, "hasAiConsent">;
   client: HealthClient;
+  db: AppDatabase;
+  now(): Date;
 }): HealthConnector {
   return {
     hasAiConsent: () => deps.consent.hasAiConsent(),
@@ -48,5 +57,12 @@ export function createHealthConnector(deps: {
       };
     },
     getDeviceStatus: () => fetchDevices(deps.client),
+    async sync(days) {
+      const range = lastDays(days, deps.now());
+      const synced = await syncMetric(deps, STEPS, range);
+      return {
+        steps: synced.ok ? ok(readDays(deps.db, STEPS, range)) : synced,
+      };
+    },
   };
 }

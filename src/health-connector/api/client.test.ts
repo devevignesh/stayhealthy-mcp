@@ -18,6 +18,7 @@ function setup(
     scopes?: string[];
     connected?: boolean;
     tokenReply?: Response;
+    onRequest?: (init?: RequestInit) => void;
   } = {},
 ) {
   const requests: { url: string; authorization: string | null }[] = [];
@@ -45,6 +46,7 @@ function setup(
           json({ access_token: `access-${refreshes}`, expires_in: 3599 })
         );
       }
+      options.onRequest?.(init);
       const headers = new Headers(init?.headers);
       requests.push({ url, authorization: headers.get("authorization") });
       const reply = replies.shift();
@@ -74,7 +76,7 @@ describe("health client", () => {
   it("sends an authorized request and validates the reply", async () => {
     const t = setup([json({ value: 7 })]);
 
-    expect(await t.client.get(REQUEST)).toEqual({
+    expect(await t.client.request(REQUEST)).toEqual({
       ok: true,
       value: { value: 7 },
     });
@@ -86,29 +88,43 @@ describe("health client", () => {
     ]);
   });
 
+  it("sends a body as a JSON POST", async () => {
+    let sent: RequestInit | undefined;
+    const t = setup([json({ value: 1 })], {
+      onRequest: (init) => (sent = init),
+    });
+    await t.client.request({ ...REQUEST, body: { range: 1 } });
+
+    expect(sent?.method).toBe("POST");
+    expect(sent?.body).toBe('{"range":1}');
+    expect(new Headers(sent?.headers).get("content-type")).toBe(
+      "application/json",
+    );
+  });
+
   it("reuses the access token until it is about to expire", async () => {
     const t = setup([1, 2, 3].map((value) => json({ value })));
-    await t.client.get(REQUEST);
+    await t.client.request(REQUEST);
     t.advance(49 * 60_000);
-    await t.client.get(REQUEST);
+    await t.client.request(REQUEST);
     expect(t.refreshes()).toBe(1);
     t.advance(2 * 60_000);
-    await t.client.get(REQUEST);
+    await t.client.request(REQUEST);
     expect(t.refreshes()).toBe(2);
   });
 
   it("uses a new sign-in at once", async () => {
     const t = setup([json({ value: 1 }), json({ value: 2 })]);
-    await t.client.get(REQUEST);
+    await t.client.request(REQUEST);
     t.connection.grant.refreshToken = "refresh-new";
-    await t.client.get(REQUEST);
+    await t.client.request(REQUEST);
     expect(t.requests[1]?.authorization).toBe("Bearer access-2");
   });
 
   it.each([429, 503, 504])("retries %i with growing waits", async (status) => {
     const t = setup([json({}, status), json({}, status), json({ value: 1 })]);
 
-    expect(await t.client.get(REQUEST)).toMatchObject({ ok: true });
+    expect(await t.client.request(REQUEST)).toMatchObject({ ok: true });
     expect(t.sleeps).toEqual([500, 1000]);
   });
 
@@ -118,7 +134,7 @@ describe("health client", () => {
   ])("gives up on %i after 4 retries", async (status, error) => {
     const t = setup(Array.from({ length: 6 }, () => json({}, status)));
 
-    expect(await t.client.get(REQUEST)).toEqual({ ok: false, error });
+    expect(await t.client.request(REQUEST)).toEqual({ ok: false, error });
     expect(t.requests).toHaveLength(5);
   });
 
@@ -136,14 +152,14 @@ describe("health client", () => {
   ])("maps %s without retrying", async (_, status, reason, error) => {
     const t = setup([json({ error: { details: [{ reason }] } }, status)]);
 
-    expect(await t.client.get(REQUEST)).toEqual({ ok: false, error });
+    expect(await t.client.request(REQUEST)).toEqual({ ok: false, error });
     expect(t.requests).toHaveLength(1);
   });
 
   it("gets a new access token after a rejected one", async () => {
     const t = setup([json({}, 401), json({ value: 1 })]);
-    await t.client.get(REQUEST);
-    expect(await t.client.get(REQUEST)).toMatchObject({ ok: true });
+    await t.client.request(REQUEST);
+    expect(await t.client.request(REQUEST)).toMatchObject({ ok: true });
     expect(t.refreshes()).toBe(2);
   });
 
@@ -151,7 +167,7 @@ describe("health client", () => {
     ["the wrong shape", json({ value: "secret" })],
     ["not JSON", new Response("<html>")],
   ])("rejects a reply that is %s", async (_, reply) => {
-    expect(await setup([reply]).client.get(REQUEST)).toEqual({
+    expect(await setup([reply]).client.request(REQUEST)).toEqual({
       ok: false,
       error: "invalid_response",
     });
@@ -159,7 +175,7 @@ describe("health client", () => {
 
   it("reports a network failure", async () => {
     const t = setup([new Error("ECONNRESET")]);
-    expect(await t.client.get(REQUEST)).toEqual({
+    expect(await t.client.request(REQUEST)).toEqual({
       ok: false,
       error: "unavailable",
     });
@@ -167,12 +183,12 @@ describe("health client", () => {
 
   it("makes no request when not connected or not permitted", async () => {
     const disconnected = setup([], { connected: false });
-    expect(await disconnected.client.get(REQUEST)).toEqual({
+    expect(await disconnected.client.request(REQUEST)).toEqual({
       ok: false,
       error: "not_connected",
     });
     const declined = setup([], { scopes: [GOOGLE_SCOPES[0]] });
-    expect(await declined.client.get(REQUEST)).toEqual({
+    expect(await declined.client.request(REQUEST)).toEqual({
       ok: false,
       error: "scope_missing",
     });
@@ -183,7 +199,7 @@ describe("health client", () => {
     const t = setup([], {
       tokenReply: json({ error: "invalid_grant" }, 400),
     });
-    expect(await t.client.get(REQUEST)).toEqual({
+    expect(await t.client.request(REQUEST)).toEqual({
       ok: false,
       error: "reauth_required",
     });

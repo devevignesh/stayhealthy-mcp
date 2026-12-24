@@ -39,12 +39,14 @@ export const systemDeps = {
 export interface HealthRequest<T> {
   path: string;
   query?: Record<string, string>;
+  /** Sent as a POST. Only used for reads, so it is safe to retry. */
+  body?: unknown;
   scope: (typeof GOOGLE_SCOPES)[number];
   schema: z.ZodType<T>;
 }
 
 export interface HealthClient {
-  get<T>(request: HealthRequest<T>): Promise<Result<T, HealthError>>;
+  request<T>(request: HealthRequest<T>): Promise<Result<T, HealthError>>;
 }
 
 export function createHealthClient(deps: HealthClientDeps): HealthClient {
@@ -84,10 +86,20 @@ export function createHealthClient(deps: HealthClientDeps): HealthClient {
     return fresh;
   }
 
-  async function send(url: URL, token: string): Promise<Response> {
+  async function send(
+    url: URL,
+    token: string,
+    requestBody: unknown,
+  ): Promise<Response> {
     for (let retry = 0; ; retry++) {
       const response = await deps.fetch(url, {
-        headers: { authorization: `Bearer ${token}` },
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(requestBody ? { "content-type": "application/json" } : {}),
+        },
+        ...(requestBody
+          ? { method: "POST", body: JSON.stringify(requestBody) }
+          : {}),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!RETRYABLE.has(response.status) || retry === MAX_RETRIES) {
@@ -100,7 +112,7 @@ export function createHealthClient(deps: HealthClientDeps): HealthClient {
   }
 
   return {
-    async get({ path, query, scope, schema }) {
+    async request({ path, query, body: requestBody, scope, schema }) {
       const token = await accessToken(scope);
       if (!token.ok) return token;
 
@@ -109,7 +121,7 @@ export function createHealthClient(deps: HealthClientDeps): HealthClient {
       let status: number;
       let body: string;
       try {
-        const response = await send(url, token.value);
+        const response = await send(url, token.value, requestBody);
         status = response.status;
         body = await response.text();
       } catch {

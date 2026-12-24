@@ -71,7 +71,7 @@ A runnable, tested TypeScript package.
 
 - [x] Sign-in works with your Google account and a Desktop client. If Google rejects it, switch to the Web client fallback and update the spec before T3.
 - [x] Token refresh works without another sign-in. (`auth google` refreshes once before it reports success.)
-- [ ] Check whether the app can move to "In production" unverified, and record the answer in the capability map.
+- [ ] Check whether the app can move to "In production" unverified, and record the answer in the capability map. (Moved to Checkpoint D: you will do this after the build.)
 
 ### Phase 2: Device status in Claude
 
@@ -121,9 +121,9 @@ A runnable, tested TypeScript package.
 
 #### Checkpoint B: Claude sees the device
 
-- [ ] Claude Desktop connects using the printed config and lists both tools.
-- [ ] Claude is refused before consent, and names your Fitbit Air after it.
-- [ ] You review before daily health data is added.
+- [x] Claude Desktop connects using the printed config and lists both tools.
+- [x] Claude is refused before consent, and names your Fitbit Air after it.
+- [x] You review before daily health data is added.
 
 ### Phase 3: Activity
 
@@ -240,6 +240,7 @@ A runnable, tested TypeScript package.
 - [ ] Every success criterion in the health-connector spec is checked, including a day with the device off.
 - [ ] Line coverage is at least 80%.
 - [ ] You try disconnect and sign-in once with the real account.
+- [ ] Try moving the Google app to "In production", and record the answer in the capability map.
 - [ ] You approve before `advice-kb` is planned.
 
 ## What You Need to Do

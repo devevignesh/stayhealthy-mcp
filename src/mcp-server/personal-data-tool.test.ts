@@ -63,6 +63,8 @@ beforeEach(async () => {
   const connector = createHealthConnector({
     store,
     consent,
+    db,
+    now: () => new Date(),
     client: createHealthClient({
       store,
       fetch: async (input) => {

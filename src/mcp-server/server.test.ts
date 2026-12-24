@@ -5,7 +5,6 @@ import type {
   ConnectionStatus,
   HealthConnector,
 } from "../health-connector/index.js";
-import { ok } from "../shared/result.js";
 import { SetupError } from "../shared/setup-error.js";
 import { createServer } from "./server.js";
 import type { LogEntry } from "./tool.js";
@@ -23,11 +22,9 @@ afterEach(async () => {
 
 async function connect(status: () => Promise<ConnectionStatus>) {
   const logs: LogEntry[] = [];
-  const connector: HealthConnector = {
-    hasAiConsent: () => true,
+  const connector = {
     getConnectionStatus: status,
-    getDeviceStatus: async () => ok([]),
-  };
+  } as HealthConnector;
   const server = createServer({ connector, log: (entry) => logs.push(entry) });
   const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();

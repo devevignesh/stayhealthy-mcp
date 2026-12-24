@@ -6,7 +6,7 @@ import { fetchDevices } from "./devices.js";
 function clientWith(pages: unknown[]) {
   const queries: unknown[] = [];
   const client: HealthClient = {
-    async get({ query, schema }) {
+    async request({ query, schema }) {
       queries.push(query);
       return ok(schema.parse(pages.shift()));
     },

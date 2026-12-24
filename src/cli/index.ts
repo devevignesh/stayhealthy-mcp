@@ -13,6 +13,7 @@ import { runConsent } from "./consent.js";
 import { runDevices } from "./devices.js";
 import { askOn, type CliIo } from "./io.js";
 import { runMcp } from "./mcp.js";
+import { runSync } from "./sync.js";
 
 const USAGE = `Usage: npm run cli -- <command>
 
@@ -20,6 +21,7 @@ Commands:
   auth google                      Sign in to Google Health
   consent ai grant|revoke|status   Control whether an AI client can read your data
   devices                          List paired devices and their last sync
+  sync [--days 30]                 Fetch your daily data from Google Health
   mcp config                       Print the Claude Desktop configuration
 
 Options:
@@ -66,6 +68,11 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
   if (command === "devices") {
     return withDatabase((db) =>
       runDevices(args, io, openHealthConnector(db, process.env)),
+    );
+  }
+  if (command === "sync") {
+    return withDatabase((db) =>
+      runSync(args, io, openHealthConnector(db, process.env)),
     );
   }
   if (command === "mcp") return runMcp(args, io, process.env);
