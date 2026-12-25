@@ -66,7 +66,7 @@ describe("disconnect google", () => {
     });
     expect(code).toBe(0);
     expect(calls).toEqual([true]);
-    expect(out).toContain("another app");
+    expect(out).toContain("Other apps that use the same Google Cloud project");
     expect(out).toContain("Google access is revoked");
   });
 

@@ -208,11 +208,10 @@ export function calculateBaseline(days: readonly DailySteps[]): Baseline {
 
 Making the code public is a separate step that needs your explicit approval.
 
-- [ ] Choose and add a license.
-- [ ] Scan the full Git history for secrets, health data and imported text.
-- [ ] Add setup guides for a user's own Google Cloud project, and a clear "not medical advice" notice.
+- [x] Choose and add a license: MIT.
+- [x] Scan the full Git history for secrets, health data and imported text. Clean on 2026-12-25, with gitleaks 8.30.1 and a manual search. Scan again before publishing if commits were added.
+- [x] Add setup guides for a user's own Google Cloud project, and a clear "not medical advice" notice.
 
 ## Open Questions
 
 1. **Google app status.** Can the OAuth app move to "In production" while unverified, to avoid weekly sign-ins? V1 works either way.
-2. **License.** MIT is the simplest choice. Apache-2.0 adds a patent grant. This blocks publishing, not building.

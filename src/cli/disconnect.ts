@@ -5,8 +5,7 @@ export const GOOGLE_CONNECTIONS_URL =
   "https://myaccount.google.com/connections";
 
 const REVOKE_WARNING = `This removes Google's permission as well as the data on this Mac.
-Other apps that use the same Google Cloud project, such as another app,
-may be signed out too.`;
+Other apps that use the same Google Cloud project may be signed out too.`;
 
 export async function runDisconnect(
   args: readonly string[],
