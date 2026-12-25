@@ -1,6 +1,6 @@
 # Spec: advice-kb — V1
 
-Status: revision approved 2026-12-24. Built, except that `source remove` cannot list goals until `goal-engine` exists.
+Status: revision approved 2026-12-24. Built.
 
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 

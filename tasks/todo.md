@@ -7,5 +7,5 @@ Details: [plan.md](plan.md)
 - [x] **T29** Proposals and lifecycle
 - [x] **T30** Goal commands
 - [x] **T31** Goal tools
-- [ ] **T32** Final checks and guide
+- [x] **T32** Final checks and guide
 - [ ] **Checkpoint G: your own goal**

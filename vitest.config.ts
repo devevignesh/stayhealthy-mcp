@@ -7,7 +7,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts"],
       exclude: ["src/**/*.test.ts"],
-      thresholds: { lines: 80 },
+      thresholds: { lines: 80, "src/goal-engine/**": { branches: 95 } },
     },
   },
 });

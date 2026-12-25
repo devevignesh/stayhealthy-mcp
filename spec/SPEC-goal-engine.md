@@ -1,6 +1,6 @@
 # Spec: goal-engine — V1
 
-Status: revision approved 2026-12-24. In progress.
+Status: revision approved 2026-12-24. Built. A first goal with your own data is still to be checked.
 
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
@@ -99,11 +99,15 @@ A proposal stores the baseline, advice ID, source name, quotes, target, warnings
 
 ```ts
 assessWalking(): Promise<Result<WalkingAssessment, GoalError>>
-proposeWalkingGoal(input: ProposalInput): Promise<Result<GoalProposal, GoalError>>
+proposeWalkingGoal(input: ProposalInput): Promise<Result<Goal, GoalError>>
 listGoals(filter: { status?: GoalStatus }, audience: Audience): Goal[]
 getGoalProgress(goalId: string, audience: Audience): Promise<Result<GoalProgress, GoalError>>
 
+isProfileComplete(): boolean
+
 // Used by the CLI only
+goalsQuoting(source: string): Goal[]
+reviewGoal(goalId: string): Result<GoalReview, GoalError>
 approveGoal(goalId: string): Result<Goal, GoalError>
 rejectGoal(goalId: string): Result<Goal, GoalError>
 cancelGoal(goalId: string): Result<Goal, GoalError>
@@ -121,16 +125,16 @@ cancelGoal(goalId: string): Result<Goal, GoalError>
 
 ## Success Criteria
 
-- [ ] The 4,000 to 8,000 example produces exactly 4,500, 5,000, 5,500 and 6,000.
-- [ ] Days with status `not_worn` or `not_synced` never lower a baseline or count as missed.
-- [ ] A proposal with an altered quote, or a number missing from its quote, is refused.
-- [ ] A user aged 35 is refused when the proposal gives the text's age range as 60 and over. If the range is omitted, the age warning appears at approval.
-- [ ] A proposal quoting two sources, or a quote joined from two documents, is refused.
-- [ ] A proposal cannot be approved after its source is removed or its text changes.
-- [ ] A yes or missing safety answer blocks every proposal.
-- [ ] A proposal has no progress and is not active until approved in the CLI.
-- [ ] The same inputs always give the same proposal.
-- [ ] Branch coverage is at least 95%.
+- [x] The 4,000 to 8,000 example produces exactly 4,500, 5,000, 5,500 and 6,000.
+- [x] Days with status `not_worn` or `not_synced` never lower a baseline or count as missed.
+- [x] A proposal with an altered quote, or a number missing from its quote, is refused.
+- [x] A user aged 35 is refused when the proposal gives the text's age range as 60 and over. If the range is omitted, the age warning appears at approval.
+- [x] A proposal quoting two sources, or a quote joined from two documents, is refused.
+- [x] A proposal cannot be approved after its source is removed or its text changes.
+- [x] A yes or missing safety answer blocks every proposal.
+- [x] A proposal has no progress and is not active until approved in the CLI.
+- [x] The same inputs always give the same proposal.
+- [x] Branch coverage is at least 95%.
 
 ## Open Questions
 

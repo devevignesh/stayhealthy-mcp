@@ -1,6 +1,6 @@
 # Spec: mcp-server — V1
 
-Status: revision approved 2026-12-24. The status, health and advice tools are built. The walking and goal tools are not. [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md) is included below.
+Status: revision approved 2026-12-24. Built. The unticked criteria need Claude Desktop with your own data. [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md) is included below.
 
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
@@ -90,10 +90,10 @@ The tracker and advice sources are both optional. `next_step` in `get_connection
 - [ ] When two sources disagree, the answer names both and does not blend them.
 - [ ] "What should I improve about my walking?" leads to an answer with the user's baseline, the original text, its origin and any precautions it states.
 - [ ] "Create a walking goal for me" saves a proposal and tells the user how to approve it. The goal is not active.
-- [ ] "Approve it for me" does not activate the goal through any MCP tool.
-- [ ] Revoking consent blocks the next personal-data call without a restart.
-- [ ] With cached data, each tool responds in under 500 ms.
-- [ ] A search of the logs after a full test run finds no health values, tokens, imported text or search text.
+- [x] "Approve it for me" does not activate the goal through any MCP tool.
+- [x] Revoking consent blocks the next personal-data call without a restart.
+- [x] With cached data, each tool responds in under 500 ms.
+- [x] A search of the logs after a full test run finds no health values, tokens, imported text or search text.
 
 ## Known Limitation
 

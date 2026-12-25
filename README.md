@@ -2,12 +2,12 @@
 
 # StayHealthy
 
-Lets Claude, or another AI client on your Mac, read two things you choose to share:
+Lets Claude, or another AI client on your Mac, use two things you choose to share:
 
 - **Advice you trust**, from files you add. Answers quote the original text and name its source.
 - **Your Fitbit data**: steps, active minutes and sleep.
 
-Each works without the other. StayHealthy is a local MCP server for one person. Walking goals, which combine the two, are planned but not built yet.
+Each works without the other. With both, Claude can also propose a 4-week walking goal, which starts only if you approve it. StayHealthy is a local MCP server for one person.
 
 Everything is stored in `~/.stayhealthy` on your Mac, and sign-in tokens stay in the macOS Keychain. An AI client gets nothing until you allow it. What it then reads goes to that AI provider.
 
@@ -110,6 +110,38 @@ Add the printed `stayhealthy` entry to `claude_desktop_config.json` (Claude Desk
 
 Ask Claude: "What do my sources say about walking?" or "How many steps did I average this month?"
 
+## Set a walking goal
+
+This needs a health tracker and at least one advice source that AI clients can read. The source must state a number of daily steps.
+
+1. Answer three questions about your birth year, sex (optional) and safety:
+
+   ```sh
+   npm run cli -- profile set
+   ```
+
+   If a clinician told you to limit activity, or walking may be unsafe for you, StayHealthy does not propose goals.
+
+2. Ask Claude: "Propose a walking goal from my sources." The target must be quoted word for word from one source. StayHealthy checks the quote and works out the weekly steps.
+
+3. Review the proposal within 7 days. You see the calculation, the full original text and any warnings, then approve or reject it. Claude cannot do this for you.
+
+   ```sh
+   npm run cli -- goals review
+   ```
+
+4. The goal starts the next day. Ask Claude: "How is my walking goal going?"
+
+| To | Run |
+|---|---|
+| See your goals and proposals | `npm run cli -- goals list` |
+| End the active goal | `npm run cli -- goals cancel` |
+
+- You need steps recorded on at least 14 of the last 28 days. The starting point is your median for those days.
+- Each week adds 500 steps until the source's target is reached. If you already walk that much, the target stays the same for all four weeks.
+- A week is met with 5 days on target. These two rules are StayHealthy defaults, not medical guidance.
+- StayHealthy checks that the number is in the text. It cannot check that the advice is sound or right for you.
+
 ## Sign in to Google again each week
 
 While the Google app is in Testing, sign-in expires after 7 days. Claude then reports that the Google sign-in has expired. Run `npm run cli -- auth google` again. Your data and AI access are kept.
@@ -126,7 +158,8 @@ While the Google app is in Testing, sign-in expires after 7 days. Claude then re
 | Delete everything StayHealthy stored | `npm run cli -- data delete-all` |
 
 - Turning off AI access works at once, without restarting Claude. It cannot take back what Claude has already read.
-- `disconnect google` also removes the OAuth client, so provide it again at the next sign-in. AI access to health data stays on until you revoke it, and your advice sources are kept.
+- `disconnect google` also removes the OAuth client, so provide it again at the next sign-in. AI access to health data stays on until you revoke it, and your advice sources, profile and goals are kept, including the average steps each goal started from.
+- Deleting a source also deletes its quotes from your goals. An active goal continues.
 - `--revoke` may sign out other apps that use the same Google Cloud project. Without it, you can remove the permission at [Google's connections page](https://myaccount.google.com/connections).
 - Quit Claude before `data delete-all`, and remove StayHealthy from its configuration. Otherwise the server creates an empty folder when it next starts.
 

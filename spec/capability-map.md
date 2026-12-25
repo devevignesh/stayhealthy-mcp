@@ -1,6 +1,6 @@
 # Capability Map: StayHealthy V1
 
-Status: revision approved 2026-12-24. `health-connector` and `advice-kb` are built.
+Status: revision approved 2026-12-24. All four modules are built. The criteria that need your own data are still to be checked.
 
 ## Objective
 
@@ -21,12 +21,12 @@ V1 delivers three use cases:
 
 | Module id | Responsibility | Depends on | Optional for users | Spec |
 |---|---|---|---|---|
-| `health-connector` | Google sign-in, health consent, device status, and steps, active-minutes and sleep reads. **Built.** | none | Yes | [SPEC-health-connector.md](SPEC-health-connector.md) |
+| `health-connector` | Google sign-in, health consent, device status, and steps, active-minutes and sleep reads | none | Yes | [SPEC-health-connector.md](SPEC-health-connector.md) |
 | `advice-kb` | User-chosen sources, file import, original text with citations, search | none | Yes | [SPEC-advice-kb.md](SPEC-advice-kb.md) |
 | `goal-engine` | Profile, baseline, proposal checks, goal proposals, approval, progress | `health-connector`, `advice-kb` | Yes | [SPEC-goal-engine.md](SPEC-goal-engine.md) |
 | `mcp-server` | stdio MCP tools over the others | `health-connector`, `advice-kb`, `goal-engine` | No | [SPEC-mcp-server.md](SPEC-mcp-server.md) |
 
-**Build order:** `health-connector` (done) → `advice-kb` (done) → `goal-engine`. `mcp-server` gains tools as each module lands. One change to shipped behavior is in [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md) and ships with `advice-kb`.
+**Build order:** `health-connector` → `advice-kb` → `goal-engine`, all done. `mcp-server` gained tools as each module landed. One change to shipped behavior is in [SPEC-delta-optional-tracker.md](SPEC-delta-optional-tracker.md) and shipped with `advice-kb`.
 
 Everything below applies to all modules.
 
