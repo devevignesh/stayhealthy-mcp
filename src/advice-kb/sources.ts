@@ -1,6 +1,7 @@
 import { count, eq } from "drizzle-orm";
 import type { AppDatabase } from "../db/connection.js";
 import { documentGroups, documentLabels, sources } from "../db/schema.js";
+import { inTransaction } from "../db/transaction.js";
 import { ok, type Result } from "../shared/result.js";
 import { type Audience, hasAiAccess, isReadable } from "./access.js";
 import { nameFromFile, readAdviceFile } from "./file-import.js";
@@ -9,7 +10,6 @@ import {
   type AdviceError,
   adviceError,
   type ImportCounts,
-  inTransaction,
   saveBatch,
 } from "./store.js";
 

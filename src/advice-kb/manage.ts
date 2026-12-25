@@ -1,15 +1,11 @@
 import { eq } from "drizzle-orm";
 import { type AppDatabase, eraseDeleted } from "../db/connection.js";
 import { documentGroups, sourceAccessEvents, sources } from "../db/schema.js";
+import { inTransaction } from "../db/transaction.js";
 import { ok, type Result } from "../shared/result.js";
 import { SOURCE_ACCESS } from "./access.js";
 import { findSource } from "./sources.js";
-import {
-  type AdviceError,
-  deleteItems,
-  inTransaction,
-  toItemId,
-} from "./store.js";
+import { type AdviceError, deleteItems, toItemId } from "./store.js";
 
 export function setEnabled(
   db: AppDatabase,

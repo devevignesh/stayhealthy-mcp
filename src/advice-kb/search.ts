@@ -9,7 +9,12 @@ import {
   type Topic,
 } from "./labels.js";
 import { countSources, normalizeName } from "./sources.js";
-import { labelledText, readText, toItemId } from "./store.js";
+import {
+  joinDocuments,
+  labelledText,
+  readDocuments,
+  toItemId,
+} from "./store.js";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 25;
@@ -45,6 +50,12 @@ export interface AdviceItem {
    */
   ageMentions: string[];
   clinicalTerms: string[];
+}
+
+/** One whole item. */
+export interface FullAdvice extends AdviceItem {
+  /** The separate texts that `text` joins, such as the posts of a thread. */
+  documents: string[];
 }
 
 export interface AdviceResults {
@@ -120,7 +131,9 @@ export function searchAdvice(
   return {
     items: ids.flatMap(({ id }) => {
       const item = readItem(db, eq(documentGroups.id, id), audience);
-      return item ? [shorten(db, item, match)] : [];
+      if (!item) return [];
+      const { documents, ...result } = item;
+      return [shorten(db, result, match)];
     }),
     matchedAllWords,
     matchesBySource: db.all(
@@ -136,7 +149,7 @@ export function getAdvice(
   db: AppDatabase,
   adviceId: string,
   audience: Audience,
-): AdviceItem | null {
+): FullAdvice | null {
   const id = toItemId(adviceId);
   return id === null ? null : readItem(db, eq(documentGroups.id, id), audience);
 }
@@ -145,7 +158,7 @@ function readItem(
   db: AppDatabase,
   which: SQL,
   audience: Audience,
-): AdviceItem | null {
+): FullAdvice | null {
   const row = db
     .select()
     .from(documentGroups)
@@ -159,7 +172,8 @@ function readItem(
     .from(documentLabels)
     .where(eq(documentLabels.groupId, group.id))
     .all();
-  const text = readText(db, group.id);
+  const documents = readDocuments(db, group.id);
+  const text = joinDocuments(documents);
   const labelled = labelledText(group.title, text);
   return {
     adviceId: String(group.id),
@@ -171,6 +185,7 @@ function readItem(
     publishedAt: group.publishedAt,
     attribution: group.attribution,
     text,
+    documents: documents.map((part) => part.text),
     truncated: false,
     topics: TOPICS.filter((name) => labels.some(({ topic }) => topic === name)),
     ageMentions: findAgeMentions(labelled),

@@ -14,7 +14,12 @@ import { syncSources } from "./sync.js";
 
 export { type Audience, SOURCE_ACCESS } from "./access.js";
 export { TOPICS, type Topic } from "./labels.js";
-export type { AdviceItem, AdviceQuery, AdviceResults } from "./search.js";
+export type {
+  AdviceItem,
+  AdviceQuery,
+  AdviceResults,
+  FullAdvice,
+} from "./search.js";
 export type { SourceSummary } from "./sources.js";
 export type { AdviceError, ImportCounts } from "./store.js";
 export type { SyncReport } from "./sync.js";

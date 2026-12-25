@@ -6,6 +6,7 @@ import {
   documents,
   sources,
 } from "../db/schema.js";
+import { inTransaction } from "../db/transaction.js";
 import { err, ok, type Result } from "../shared/result.js";
 import { TOPIC_RULES_VERSION, topicsIn } from "./labels.js";
 
@@ -55,28 +56,6 @@ export interface ImportCounts {
 /** Null for anything that cannot be an item's ID. */
 export const toItemId = (adviceId: string): number | null =>
   /^[1-9]\d{0,14}$/.test(adviceId) ? Number(adviceId) : null;
-
-class Rollback extends Error {}
-
-/** Undoes every change if the work returns an error or throws. */
-export function inTransaction<T, E>(
-  db: AppDatabase,
-  work: () => Result<T, E>,
-): Result<T, E> {
-  let result: Result<T, E> | undefined;
-  try {
-    db.$client
-      .transaction(() => {
-        result = work();
-        if (!result.ok) throw new Rollback();
-      })
-      .immediate();
-  } catch (error) {
-    if (!(error instanceof Rollback)) throw error;
-  }
-  if (result === undefined) throw new Error("The transaction did not run.");
-  return result;
-}
 
 /** The only way imported text gets into the database. */
 export function saveBatch(
@@ -245,19 +224,19 @@ export function refreshTopics(db: AppDatabase): void {
   });
 }
 
-export function readText(db: AppDatabase, groupId: number): string {
-  return joinDocuments(
-    db
-      .select({ text: documents.text })
-      .from(documents)
-      .where(eq(documents.groupId, groupId))
-      .orderBy(documents.position)
-      .all(),
-  );
-}
+const readText = (db: AppDatabase, groupId: number): string =>
+  joinDocuments(readDocuments(db, groupId));
+
+export const readDocuments = (db: AppDatabase, groupId: number) =>
+  db
+    .select({ text: documents.text })
+    .from(documents)
+    .where(eq(documents.groupId, groupId))
+    .orderBy(documents.position)
+    .all();
 
 /** The text of an item as it is searched and measured. */
-function joinDocuments(parts: readonly { text: string }[]): string {
+export function joinDocuments(parts: readonly { text: string }[]): string {
   return parts.map(({ text }) => text).join("\n\n");
 }
 
