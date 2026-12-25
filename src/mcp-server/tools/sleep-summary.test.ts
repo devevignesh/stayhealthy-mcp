@@ -6,6 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdviceBase } from "../../advice-kb/index.js";
 import { type AppDatabase, openDatabase } from "../../db/connection.js";
+import type { GoalEngine } from "../../goal-engine/index.js";
 import type { HealthClient } from "../../health-connector/api/client.js";
 import { createHealthConnector } from "../../health-connector/connector.js";
 import { err, ok } from "../../shared/result.js";
@@ -64,6 +65,7 @@ beforeEach(async () => {
   const server = createServer({
     connector,
     advice: {} as AdviceBase,
+    goals: {} as GoalEngine,
     log: () => {},
     now: () => now,
   });

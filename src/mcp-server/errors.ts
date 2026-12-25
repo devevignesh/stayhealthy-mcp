@@ -1,3 +1,4 @@
+import { explainGoalError, type GoalError } from "../goal-engine/index.js";
 import {
   explainHealthError,
   type HealthError,
@@ -15,6 +16,11 @@ export function consentRequired(): ToolFailure {
 
 export function healthFailure(error: HealthError): ToolFailure {
   const { message, nextStep } = explainHealthError(error);
+  return { code: error, message, next_step: nextStep };
+}
+
+export function goalFailure(error: GoalError): ToolFailure {
+  const { message, nextStep } = explainGoalError(error);
   return { code: error, message, next_step: nextStep };
 }
 

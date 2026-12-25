@@ -13,6 +13,11 @@ const outputSchema = z.object({
   ai_consent: z
     .boolean()
     .describe("The user allows AI clients to read their health summaries."),
+  profile_complete: z
+    .boolean()
+    .describe(
+      "The user has answered the questions that walking goals need. If not, and they want a goal, they can run the profile set command.",
+    ),
   advice: z.object({
     enabled_sources: z.int(),
     readable_sources: z
@@ -24,7 +29,7 @@ const outputSchema = z.object({
 
 export function registerConnectionStatus(
   server: McpServer,
-  { connector, advice, log }: ServerDeps,
+  { connector, advice, goals, log }: ServerDeps,
 ): void {
   server.registerTool(
     "get_connection_status",
@@ -44,6 +49,7 @@ export function registerConnectionStatus(
           google_connected: status.googleConnected,
           missing_permissions: status.missingFeatures,
           ai_consent: status.aiConsent,
+          profile_complete: goals.isProfileComplete(),
           advice: {
             enabled_sources: sources.enabled,
             readable_sources: sources.readable,

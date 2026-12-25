@@ -10,6 +10,7 @@ export {
   type GoalWarning,
   openGoalEngine,
   type ProposalInput,
+  type WalkingAssessment,
 } from "./engine.js";
 export { explainGoalError, type GoalError } from "./errors.js";
 export {

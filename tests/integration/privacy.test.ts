@@ -15,18 +15,20 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openAdviceBase } from "../../src/advice-kb/index.js";
 import { run } from "../../src/cli/index.js";
 import { openDatabase } from "../../src/db/connection.js";
+import { openGoalEngine } from "../../src/goal-engine/index.js";
 import {
   GOOGLE_SCOPES,
   openHealthConnector,
 } from "../../src/health-connector/index.js";
 import { createServer } from "../../src/mcp-server/server.js";
 import { logToStderr } from "../../src/mcp-server/tool.js";
-import { localDate } from "../../src/shared/dates.js";
+import { dateParts, datesIn, lastDays } from "../../src/shared/dates.js";
 
 const TOKENS = /marker-(id|secret|code|access|refresh)/;
 const STEPS = 48151;
 const MINUTES = 1337;
 const ADVICE = /marker-(name|author|title|text|query)/;
+const QUOTE = "Aim for 8,000 steps a day. marker-text";
 const HEALTH_VALUES = new RegExp(`${STEPS}|${MINUTES}|marker-body`);
 
 const fakes = vi.hoisted(() => {
@@ -100,7 +102,7 @@ beforeEach(async () => {
   const item = {
     id: "1",
     title: "marker-title",
-    documents: ["Walk daily. marker-text marker-query"],
+    documents: [`${QUOTE} marker-query`],
   };
   writeFileSync(
     file,
@@ -108,6 +110,7 @@ beforeEach(async () => {
   );
   const names = "--name marker-name --author marker-author";
   expect(await cli(`source add file ${file} ${names}`)).toBe(0);
+  expect(await cli("profile set", "1980", "", "no")).toBe(0);
 });
 
 afterEach(() => {
@@ -129,8 +132,9 @@ function googleReply(url: URL): Response {
   if (failWith && !url.pathname.endsWith("/identity")) return failWith();
 
   const now = new Date();
-  const [year, month, day] = localDate(now).split("-").map(Number);
-  const civilStartTime = { date: { year, month, day } };
+  const days = datesIn(lastDays(30, now)).map((date) => ({
+    civilStartTime: { date: dateParts(date) },
+  }));
   if (url.pathname.endsWith("/pairedDevices")) {
     return Response.json({
       pairedDevices: [
@@ -140,9 +144,10 @@ function googleReply(url: URL): Response {
   }
   if (url.pathname.includes("/steps/")) {
     return Response.json({
-      rollupDataPoints: [
-        { civilStartTime, steps: { countSum: String(STEPS) } },
-      ],
+      rollupDataPoints: days.map((day) => ({
+        ...day,
+        steps: { countSum: String(STEPS) },
+      })),
     });
   }
   if (url.pathname.includes("/active-minutes/")) {
@@ -150,12 +155,10 @@ function googleReply(url: URL): Response {
       { activityLevel: "LIGHT", activeMinutesSum: String(MINUTES) },
     ];
     return Response.json({
-      rollupDataPoints: [
-        {
-          civilStartTime,
-          activeMinutes: { activeMinutesRollupByActivityLevel },
-        },
-      ],
+      rollupDataPoints: days.map((day) => ({
+        ...day,
+        activeMinutes: { activeMinutesRollupByActivityLevel },
+      })),
     });
   }
   if (url.pathname.includes("/sleep/")) {
@@ -177,12 +180,16 @@ function googleReply(url: URL): Response {
   return Response.json({});
 }
 
-/** Runs one command. A crash is logged as Node would print it. */
-async function cli(command: string, answer = "yes"): Promise<number> {
+/**
+ * Runs one command, giving the answers in order and the last one from then on.
+ * A crash is logged as Node would print it.
+ */
+async function cli(command: string, ...answers: string[]): Promise<number> {
   try {
     return await run(command.split(" "), {
       interactive: true,
-      ask: async () => answer,
+      ask: async () =>
+        (answers.length > 1 ? answers.shift() : answers[0]) ?? "yes",
       out: (text) => output.push(text),
       err: (text) => logs.push(text),
     });
@@ -204,11 +211,15 @@ function inspectError(error: unknown): string {
 
 async function callEveryTool() {
   const db = openDatabase(home);
+  const now = () => new Date();
+  const connector = openHealthConnector(db, process.env);
+  const advice = openAdviceBase(db, now);
   const server = createServer({
-    connector: openHealthConnector(db, process.env),
-    advice: openAdviceBase(db, () => new Date()),
+    connector,
+    advice,
+    goals: openGoalEngine({ db, connector, advice, now }),
     log: logToStderr,
-    now: () => new Date(),
+    now,
   });
   const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -218,6 +229,12 @@ async function callEveryTool() {
   const inputs: Record<string, Record<string, unknown>> = {
     search_health_advice: { text: "marker-query" },
     get_advice: { advice_id: "1" },
+    create_goal_proposal: {
+      advice_id: "1",
+      target_steps: 8000,
+      target_quote: QUOTE,
+    },
+    get_goal_progress: { goal_id: "1" },
   };
   for (const { name } of tools) {
     results.push(
@@ -245,6 +262,9 @@ it("keeps tokens and health values out of logs in normal use", async () => {
   expect(await cli("devices")).toBe(0);
   expect(await cli("sync --days 3")).toBe(0);
   await cli("mcp config");
+  await callEveryTool();
+  expect(await cli("goals list")).toBe(0);
+  expect(await cli("goals review 1", "approve")).toBe(0);
   const results = await callEveryTool();
 
   // Otherwise this test would pass without any data to leak.
@@ -297,7 +317,9 @@ it.each([
 
   const failures = results.filter((result) => result.isError);
   expect(failures.map((result) => result.structuredContent)).toEqual(
-    Array(3).fill(expect.objectContaining({ code })),
+    [code, code, code, code, code, "goal_not_found"].map((code) =>
+      expect.objectContaining({ code }),
+    ),
   );
   expect(JSON.stringify(results)).not.toMatch(TOKENS);
   expect(JSON.stringify(results)).not.toMatch(HEALTH_VALUES);

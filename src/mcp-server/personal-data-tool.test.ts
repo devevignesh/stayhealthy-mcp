@@ -6,6 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdviceBase } from "../advice-kb/index.js";
 import { type AppDatabase, openDatabase } from "../db/connection.js";
+import { openGoalEngine } from "../goal-engine/index.js";
 import { createHealthClient } from "../health-connector/api/client.js";
 import { createHealthConnector } from "../health-connector/connector.js";
 import {
@@ -20,6 +21,8 @@ const PERSONAL_DATA_TOOLS = [
   "get_device_status",
   "get_activity_summary",
   "get_sleep_summary",
+  "assess_walking",
+  "list_goals",
 ];
 
 let directory: string;
@@ -87,6 +90,12 @@ beforeEach(async () => {
   const server = createServer({
     connector,
     advice: {} as AdviceBase,
+    goals: openGoalEngine({
+      db,
+      connector,
+      advice: { get: () => null },
+      now: () => new Date(),
+    }),
     log: (entry) => logs.push(entry),
     now: () => new Date(),
   });

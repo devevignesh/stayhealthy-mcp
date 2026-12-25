@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AdviceBase } from "../advice-kb/index.js";
+import type { GoalEngine } from "../goal-engine/index.js";
 import type {
   ConnectionStatus,
   HealthConnector,
@@ -32,6 +33,7 @@ async function connect(
   const server = createServer({
     connector,
     advice: { countSources: () => sources } as AdviceBase,
+    goals: { isProfileComplete: () => false } as GoalEngine,
     log: (entry) => logs.push(entry),
     now: () => new Date(),
   });
@@ -70,6 +72,7 @@ describe("get_connection_status", () => {
       google_connected: true,
       missing_permissions: [],
       ai_consent: true,
+      profile_complete: false,
       advice: { enabled_sources: 0, readable_sources: 0 },
       next_step: null,
     });
@@ -104,6 +107,7 @@ describe("get_connection_status", () => {
         google_connected: false,
         missing_permissions: [],
         ai_consent: false,
+        profile_complete: false,
         advice: { enabled_sources: 2, readable_sources: 1 },
         next_step: null,
       });

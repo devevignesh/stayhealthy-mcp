@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openAdviceBase } from "../../src/advice-kb/index.js";
 import { run } from "../../src/cli/index.js";
 import { openDatabase } from "../../src/db/connection.js";
+import { openGoalEngine } from "../../src/goal-engine/index.js";
 import { openHealthConnector } from "../../src/health-connector/index.js";
 import { createServer } from "../../src/mcp-server/server.js";
 
@@ -68,9 +69,12 @@ it("adds, shares and finds advice with no account and no network", async () => {
 
   const db = openDatabase(join(folder, "data"));
   const now = () => new Date();
+  const connector = openHealthConnector(db, process.env);
+  const advice = openAdviceBase(db, now);
   const server = createServer({
-    connector: openHealthConnector(db, process.env),
-    advice: openAdviceBase(db, now),
+    connector,
+    advice,
+    goals: openGoalEngine({ db, connector, advice, now }),
     log: () => {},
     now,
   });

@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { expect, it } from "vitest";
 import type { AdviceBase } from "../../src/advice-kb/index.js";
+import type { GoalEngine } from "../../src/goal-engine/index.js";
 import type { HealthConnector } from "../../src/health-connector/index.js";
 import { createServer } from "../../src/mcp-server/server.js";
 
@@ -11,6 +12,7 @@ it("keeps the tools' names, schemas and annotations", async () => {
     // Listing tools never uses these.
     connector: {} as HealthConnector,
     advice: {} as AdviceBase,
+    goals: {} as GoalEngine,
     log: () => {},
     now: () => new Date(),
   });
@@ -28,6 +30,10 @@ it("keeps the tools' names, schemas and annotations", async () => {
     "list_advice_sources",
     "search_health_advice",
     "get_advice",
+    "assess_walking",
+    "create_goal_proposal",
+    "list_goals",
+    "get_goal_progress",
   ]);
   expect(tools).toMatchSnapshot();
 });

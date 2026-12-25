@@ -432,6 +432,7 @@ export function openGoalEngine(deps: {
       }
       const steps = await connector.getDailySteps({
         from: startDate,
+        // biome-ignore lint/complexity/useMathMinMax: these are date strings
         to: asAt < endDate ? asAt : endDate,
       });
       if (!steps.ok) return steps;

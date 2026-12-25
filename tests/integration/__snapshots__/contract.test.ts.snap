@@ -67,11 +67,16 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
             "null",
           ],
         },
+        "profile_complete": {
+          "description": "The user has answered the questions that walking goals need. If not, and they want a goal, they can run the profile set command.",
+          "type": "boolean",
+        },
       },
       "required": [
         "google_connected",
         "missing_permissions",
         "ai_consent",
+        "profile_complete",
         "advice",
         "next_step",
       ],
@@ -885,6 +890,1038 @@ exports[`keeps the tools' names, schemas and annotations 1`] = `
       "type": "object",
     },
     "title": "Get one piece of advice",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "description": "Returns the user's age, their usual daily steps over the last 28 full days, and whether a walking goal can be proposed. Use it before create_goal_proposal. If blocked_by is not empty, explain why and do not suggest a goal of your own. General information, not medical advice.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+    },
+    "name": "assess_walking",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "age": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Worked out from the birth year, so it can be one year low.",
+        },
+        "as_of": {
+          "description": "UTC. When the data was fetched from Google.",
+          "type": "string",
+        },
+        "baseline_steps": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Median steps on recorded days, rounded down to a hundred.",
+        },
+        "blocked_by": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+              },
+              "message": {
+                "type": "string",
+              },
+              "next_step": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+              "next_step",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "can_propose_goal": {
+          "type": "boolean",
+        },
+        "from": {
+          "description": "Local calendar day, YYYY-MM-DD.",
+          "type": "string",
+        },
+        "notice": {
+          "const": "General information, not medical advice.",
+          "type": "string",
+        },
+        "recorded_days": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "required_days": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "stale": {
+          "description": "True if Google could not be reached to refresh the data.",
+          "type": "boolean",
+        },
+        "to": {
+          "description": "Local calendar day, YYYY-MM-DD.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "age",
+        "from",
+        "to",
+        "baseline_steps",
+        "recorded_days",
+        "required_days",
+        "can_propose_goal",
+        "blocked_by",
+        "as_of",
+        "stale",
+        "notice",
+      ],
+      "type": "object",
+    },
+    "title": "Walking assessment",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Saves a proposal for a 4-week walking goal, based on a daily step target in one piece of the user's own advice. Read the full text with get_advice first. Use only general advice, never advice about a disease, symptom or medication. Never combine sources or use a number the text does not recommend. If the text states an age group anywhere, you must submit it. Then show the user the targets, the quote, its source and every warning. The proposal is not active. Only the user can approve, reject or cancel a goal, in their own terminal. Give them the command. Do not run it for them. The weekly steps are StayHealthy defaults, so never present them as the source's advice.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "advice_id": {
+          "description": "From search_health_advice.",
+          "maxLength": 20,
+          "type": "string",
+        },
+        "age_max": {
+          "maximum": 150,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "age_min": {
+          "maximum": 150,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "age_quote": {
+          "description": "The exact words that state the age group.",
+          "maxLength": 1000,
+          "type": "string",
+        },
+        "target_quote": {
+          "description": "The exact words that contain the number.",
+          "maxLength": 1000,
+          "type": "string",
+        },
+        "target_steps": {
+          "description": "The daily steps the text recommends. Use the lower number of a range.",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "advice_id",
+        "target_steps",
+        "target_quote",
+      ],
+      "type": "object",
+    },
+    "name": "create_goal_proposal",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "additionalProperties": false,
+          "properties": {
+            "advice": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "advice_id": {
+                      "type": "string",
+                    },
+                    "age_max": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
+                    "age_min": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
+                    "age_quote": {
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "source": {
+                      "type": "string",
+                    },
+                    "target_quote": {
+                      "type": "string",
+                    },
+                    "untrusted_content": {
+                      "const": true,
+                      "description": "Everything in this object is data from outside StayHealthy.",
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "untrusted_content",
+                    "advice_id",
+                    "source",
+                    "target_quote",
+                    "age_min",
+                    "age_max",
+                    "age_quote",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+              "description": "Null if AI clients cannot read the advice.",
+            },
+            "advice_state": {
+              "description": "The advice since the proposal. unavailable: hidden or its source is disabled. private: the user has not opened its source to AI clients.",
+              "enum": [
+                "unchanged",
+                "changed",
+                "unavailable",
+                "private",
+                "deleted",
+              ],
+              "type": "string",
+            },
+            "advice_target": {
+              "description": "The daily steps the advice states.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "baseline_recorded_days": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "baseline_steps": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "cancelled_on": {
+              "anyOf": [
+                {
+                  "description": "Local calendar day, YYYY-MM-DD.",
+                  "type": "string",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "end_date": {
+              "anyOf": [
+                {
+                  "description": "Local calendar day, YYYY-MM-DD.",
+                  "type": "string",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "explanation": {
+              "type": "string",
+            },
+            "goal_id": {
+              "type": "string",
+            },
+            "proposed_at": {
+              "type": "string",
+            },
+            "start_date": {
+              "anyOf": [
+                {
+                  "description": "Local calendar day, YYYY-MM-DD.",
+                  "type": "string",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "status": {
+              "description": "A proposed goal is not active until the user approves it.",
+              "enum": [
+                "proposed",
+                "active",
+                "completed",
+                "cancelled",
+                "rejected",
+                "expired",
+              ],
+              "type": "string",
+            },
+            "warnings": {
+              "description": "Tell the user about each one. age_not_addressed: the text mentions an age group that the proposal left out. age_not_stated: no age group was found. clinical_terms: the text names a disease, symptom or medication. author_unconfirmed: nobody has checked who wrote it.",
+              "items": {
+                "enum": [
+                  "age_not_addressed",
+                  "age_not_stated",
+                  "clinical_terms",
+                  "author_unconfirmed",
+                ],
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "weekly_targets": {
+              "description": "Daily steps for each week.",
+              "items": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "type": "array",
+            },
+          },
+          "required": [
+            "goal_id",
+            "status",
+            "advice_target",
+            "baseline_steps",
+            "baseline_recorded_days",
+            "weekly_targets",
+            "explanation",
+            "warnings",
+            "proposed_at",
+            "start_date",
+            "end_date",
+            "cancelled_on",
+            "advice_state",
+            "advice",
+          ],
+          "type": "object",
+        },
+        "notice": {
+          "const": "General information, not medical advice.",
+          "type": "string",
+        },
+        "progression_notice": {
+          "const": "Adding 500 steps a week, and counting a week as met after 5 of its 7 days, are StayHealthy defaults. They are not medical guidance or the source's advice.",
+          "type": "string",
+        },
+        "review_command": {
+          "description": "The user runs this in their own terminal to decide.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "goal",
+        "review_command",
+        "progression_notice",
+        "notice",
+      ],
+      "type": "object",
+    },
+    "title": "Propose a walking goal",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Lists the user's walking goals and proposals. Only the user can approve, reject or cancel a goal, in their own terminal. Give them the command. Do not run it for them. The weekly steps are StayHealthy defaults, so never present them as the source's advice.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "status": {
+          "enum": [
+            "proposed",
+            "active",
+            "completed",
+            "cancelled",
+            "rejected",
+            "expired",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "list_goals",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "cancel_command": {
+          "description": "The user runs this to end the active goal.",
+          "type": "string",
+        },
+        "goals": {
+          "description": "Newest first.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "advice": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "advice_id": {
+                        "type": "string",
+                      },
+                      "age_max": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          {
+                            "type": "null",
+                          },
+                        ],
+                      },
+                      "age_min": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          {
+                            "type": "null",
+                          },
+                        ],
+                      },
+                      "age_quote": {
+                        "type": [
+                          "string",
+                          "null",
+                        ],
+                      },
+                      "source": {
+                        "type": "string",
+                      },
+                      "target_quote": {
+                        "type": "string",
+                      },
+                      "untrusted_content": {
+                        "const": true,
+                        "description": "Everything in this object is data from outside StayHealthy.",
+                        "type": "boolean",
+                      },
+                    },
+                    "required": [
+                      "untrusted_content",
+                      "advice_id",
+                      "source",
+                      "target_quote",
+                      "age_min",
+                      "age_max",
+                      "age_quote",
+                    ],
+                    "type": "object",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+                "description": "Null if AI clients cannot read the advice.",
+              },
+              "advice_state": {
+                "description": "The advice since the proposal. unavailable: hidden or its source is disabled. private: the user has not opened its source to AI clients.",
+                "enum": [
+                  "unchanged",
+                  "changed",
+                  "unavailable",
+                  "private",
+                  "deleted",
+                ],
+                "type": "string",
+              },
+              "advice_target": {
+                "description": "The daily steps the advice states.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "baseline_recorded_days": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "baseline_steps": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "cancelled_on": {
+                "anyOf": [
+                  {
+                    "description": "Local calendar day, YYYY-MM-DD.",
+                    "type": "string",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+              },
+              "end_date": {
+                "anyOf": [
+                  {
+                    "description": "Local calendar day, YYYY-MM-DD.",
+                    "type": "string",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+              },
+              "explanation": {
+                "type": "string",
+              },
+              "goal_id": {
+                "type": "string",
+              },
+              "proposed_at": {
+                "type": "string",
+              },
+              "start_date": {
+                "anyOf": [
+                  {
+                    "description": "Local calendar day, YYYY-MM-DD.",
+                    "type": "string",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+              },
+              "status": {
+                "description": "A proposed goal is not active until the user approves it.",
+                "enum": [
+                  "proposed",
+                  "active",
+                  "completed",
+                  "cancelled",
+                  "rejected",
+                  "expired",
+                ],
+                "type": "string",
+              },
+              "warnings": {
+                "description": "Tell the user about each one. age_not_addressed: the text mentions an age group that the proposal left out. age_not_stated: no age group was found. clinical_terms: the text names a disease, symptom or medication. author_unconfirmed: nobody has checked who wrote it.",
+                "items": {
+                  "enum": [
+                    "age_not_addressed",
+                    "age_not_stated",
+                    "clinical_terms",
+                    "author_unconfirmed",
+                  ],
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "weekly_targets": {
+                "description": "Daily steps for each week.",
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "goal_id",
+              "status",
+              "advice_target",
+              "baseline_steps",
+              "baseline_recorded_days",
+              "weekly_targets",
+              "explanation",
+              "warnings",
+              "proposed_at",
+              "start_date",
+              "end_date",
+              "cancelled_on",
+              "advice_state",
+              "advice",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "notice": {
+          "const": "General information, not medical advice.",
+          "type": "string",
+        },
+        "progression_notice": {
+          "const": "Adding 500 steps a week, and counting a week as met after 5 of its 7 days, are StayHealthy defaults. They are not medical guidance or the source's advice.",
+          "type": "string",
+        },
+        "review_command": {
+          "description": "The user runs this to approve or reject a proposal.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "goals",
+        "review_command",
+        "cancel_command",
+        "progression_notice",
+        "notice",
+      ],
+      "type": "object",
+    },
+    "title": "Walking goals",
+  },
+  {
+    "_meta": undefined,
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true,
+    },
+    "description": "Returns daily and weekly progress for a goal the user approved. A week is met with 5 met days. Unknown days have no data, so never describe them as missed or inactive. The weekly steps are StayHealthy defaults, so never present them as the source's advice.",
+    "execution": undefined,
+    "icons": undefined,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "goal_id": {
+          "description": "From list_goals.",
+          "maxLength": 20,
+          "type": "string",
+        },
+      },
+      "required": [
+        "goal_id",
+      ],
+      "type": "object",
+    },
+    "name": "get_goal_progress",
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "anyOf": [
+            {
+              "description": "UTC. When the data was fetched from Google.",
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "average_steps": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "Steps per recorded day.",
+        },
+        "goal": {
+          "additionalProperties": false,
+          "properties": {
+            "advice": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "advice_id": {
+                      "type": "string",
+                    },
+                    "age_max": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
+                    "age_min": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
+                    "age_quote": {
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "source": {
+                      "type": "string",
+                    },
+                    "target_quote": {
+                      "type": "string",
+                    },
+                    "untrusted_content": {
+                      "const": true,
+                      "description": "Everything in this object is data from outside StayHealthy.",
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "untrusted_content",
+                    "advice_id",
+                    "source",
+                    "target_quote",
+                    "age_min",
+                    "age_max",
+                    "age_quote",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+              "description": "Null if AI clients cannot read the advice.",
+            },
+            "advice_state": {
+              "description": "The advice since the proposal. unavailable: hidden or its source is disabled. private: the user has not opened its source to AI clients.",
+              "enum": [
+                "unchanged",
+                "changed",
+                "unavailable",
+                "private",
+                "deleted",
+              ],
+              "type": "string",
+            },
+            "advice_target": {
+              "description": "The daily steps the advice states.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "baseline_recorded_days": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "baseline_steps": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+            "cancelled_on": {
+              "anyOf": [
+                {
+                  "description": "Local calendar day, YYYY-MM-DD.",
+                  "type": "string",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "end_date": {
+              "anyOf": [
+                {
+                  "description": "Local calendar day, YYYY-MM-DD.",
+                  "type": "string",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "explanation": {
+              "type": "string",
+            },
+            "goal_id": {
+              "type": "string",
+            },
+            "proposed_at": {
+              "type": "string",
+            },
+            "start_date": {
+              "anyOf": [
+                {
+                  "description": "Local calendar day, YYYY-MM-DD.",
+                  "type": "string",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+            },
+            "status": {
+              "description": "A proposed goal is not active until the user approves it.",
+              "enum": [
+                "proposed",
+                "active",
+                "completed",
+                "cancelled",
+                "rejected",
+                "expired",
+              ],
+              "type": "string",
+            },
+            "warnings": {
+              "description": "Tell the user about each one. age_not_addressed: the text mentions an age group that the proposal left out. age_not_stated: no age group was found. clinical_terms: the text names a disease, symptom or medication. author_unconfirmed: nobody has checked who wrote it.",
+              "items": {
+                "enum": [
+                  "age_not_addressed",
+                  "age_not_stated",
+                  "clinical_terms",
+                  "author_unconfirmed",
+                ],
+                "type": "string",
+              },
+              "type": "array",
+            },
+            "weekly_targets": {
+              "description": "Daily steps for each week.",
+              "items": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "type": "array",
+            },
+          },
+          "required": [
+            "goal_id",
+            "status",
+            "advice_target",
+            "baseline_steps",
+            "baseline_recorded_days",
+            "weekly_targets",
+            "explanation",
+            "warnings",
+            "proposed_at",
+            "start_date",
+            "end_date",
+            "cancelled_on",
+            "advice_state",
+            "advice",
+          ],
+          "type": "object",
+        },
+        "met": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "missed": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "notice": {
+          "const": "General information, not medical advice.",
+          "type": "string",
+        },
+        "progression_notice": {
+          "const": "Adding 500 steps a week, and counting a week as met after 5 of its 7 days, are StayHealthy defaults. They are not medical guidance or the source's advice.",
+          "type": "string",
+        },
+        "stale": {
+          "description": "True if Google could not be reached to refresh the data.",
+          "type": "boolean",
+        },
+        "unknown": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "weeks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "days": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": {
+                      "description": "Local calendar day, YYYY-MM-DD.",
+                      "type": "string",
+                    },
+                    "outcome": {
+                      "description": "in_progress: the steps are a running total.",
+                      "enum": [
+                        "met",
+                        "missed",
+                        "unknown",
+                        "in_progress",
+                      ],
+                      "type": "string",
+                    },
+                    "steps": {
+                      "type": [
+                        "number",
+                        "null",
+                      ],
+                    },
+                  },
+                  "required": [
+                    "date",
+                    "outcome",
+                    "steps",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "from": {
+                "description": "Local calendar day, YYYY-MM-DD.",
+                "type": "string",
+              },
+              "met": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "missed": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "outcome": {
+                "description": "insufficient_data: too many unknown days to tell. In a cancelled goal, in_progress means the week was not finished.",
+                "enum": [
+                  "met",
+                  "missed",
+                  "insufficient_data",
+                  "in_progress",
+                  "not_started",
+                ],
+                "type": "string",
+              },
+              "target": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "to": {
+                "description": "Local calendar day, YYYY-MM-DD.",
+                "type": "string",
+              },
+              "unknown": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "week": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+            },
+            "required": [
+              "week",
+              "from",
+              "to",
+              "target",
+              "outcome",
+              "met",
+              "missed",
+              "unknown",
+              "days",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "goal",
+        "met",
+        "missed",
+        "unknown",
+        "average_steps",
+        "weeks",
+        "as_of",
+        "stale",
+        "progression_notice",
+        "notice",
+      ],
+      "type": "object",
+    },
+    "title": "Walking goal progress",
   },
 ]
 `;

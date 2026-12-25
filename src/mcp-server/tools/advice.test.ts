@@ -3,6 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setUpAdvice } from "../../../tests/support/advice.js";
 import type { AdviceBase } from "../../advice-kb/index.js";
+import type { GoalEngine } from "../../goal-engine/index.js";
 import type { HealthConnector } from "../../health-connector/index.js";
 import { createServer } from "../server.js";
 import type { LogEntry } from "../tool.js";
@@ -23,6 +24,7 @@ async function connect(advice: AdviceBase) {
   const server = createServer({
     // Advice needs no tracker, so any use of the connector fails here.
     connector: {} as HealthConnector,
+    goals: {} as GoalEngine,
     advice,
     log: (entry) => logs.push(entry),
     now: () => t.now,
