@@ -1,6 +1,6 @@
 # Spec: goal-engine — V1
 
-Status: revision approved 2026-12-24. Not built.
+Status: revision approved 2026-12-24. In progress.
 
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
@@ -71,7 +71,7 @@ Example with a baseline of 4,000 and a target of 8,000:
 
 The proposal states that week 4 is a step toward the target, not the target itself.
 
-A proposal stores the baseline, advice ID, source name, quotes, target, warnings, weekly targets and explanation. It expires after 7 days.
+A proposal stores the baseline, advice ID, source name, quotes, target, warnings and weekly targets. The explanation is worked out from these. It expires after 7 days.
 
 ### Goal lifecycle
 
@@ -84,22 +84,24 @@ A proposal stores the baseline, advice ID, source name, quotes, target, warnings
 - Targets never change after approval. A change needs a new proposal.
 - If the source text changes or its source is disabled, an active goal continues with a warning. If the text is deleted or its source removed, the goal continues and its stored quotes are deleted.
 - If a source's AI access is turned off, MCP results leave out the goal's quotes and source name. The targets and progress stay.
-- `cli goals cancel` ends an active goal.
+- `cli goals cancel` ends an active goal. `cli goals list` shows all goals and proposals.
+- `disconnect google` keeps goals, including the step baseline each was based on, and says so. `data delete-all` deletes them.
 
 ### Progress
 
 - A day is **met** if its recorded steps reach that week's target, and **missed** if recorded steps fall short. Other days are **unknown**.
-- A week is met with at least 5 met days. It is missed once 5 is no longer possible, even if every unknown and remaining day were met. A finished week that is neither is `insufficient_data`. An unfinished one is `in_progress`.
+- A week is met with at least 5 met days. It is missed once 5 is no longer possible, even if every unknown and remaining day were met. A finished week that is neither is `insufficient_data`. An unfinished one is `in_progress`, or `not_started` before its first day.
+- Today counts as neither met nor missed until it is over. A cancelled goal's progress stops at the day it was cancelled.
 - Progress reports met, missed and unknown days, average steps on recorded days, and the data's `as_of` time.
-- After the last day, the goal becomes `completed` with its results, whether or not targets were met. Late data can still update results for 7 days.
+- After the last day, the goal becomes `completed` with its results, whether or not targets were met. Results are worked out from the synced days, which are fetched again for 7 days, so late data still counts. After `disconnect google` deletes those days, they need a new sign-in.
 
 ## Public Interface
 
 ```ts
 assessWalking(): Promise<Result<WalkingAssessment, GoalError>>
 proposeWalkingGoal(input: ProposalInput): Promise<Result<GoalProposal, GoalError>>
-listGoals(filter?: { status?: GoalStatus }): Goal[]
-getGoalProgress(goalId: string): Promise<Result<GoalProgress, GoalError>>
+listGoals(filter: { status?: GoalStatus }, audience: Audience): Goal[]
+getGoalProgress(goalId: string, audience: Audience): Promise<Result<GoalProgress, GoalError>>
 
 // Used by the CLI only
 approveGoal(goalId: string): Result<Goal, GoalError>
@@ -109,7 +111,7 @@ cancelGoal(goalId: string): Result<Goal, GoalError>
 
 `WalkingAssessment` holds the user's age, baseline, data completeness, and whether a goal can be proposed, with reasons if not.
 
-`GoalError` includes `HealthError` plus `profile_incomplete`, `needs_clinician_advice`, `insufficient_data`, `advice_not_found`, `advice_changed`, `quote_not_found`, `number_not_in_quote`, `target_out_of_range`, `age_not_applicable`, `goal_not_found`, `active_goal_exists` and `invalid_transition`.
+`GoalError` includes `HealthError` plus `profile_incomplete`, `needs_clinician_advice`, `insufficient_data`, `advice_not_found`, `advice_changed`, `quote_not_found`, `number_not_in_quote`, `target_out_of_range`, `age_not_applicable`, `goal_not_found`, `goal_not_approved`, `active_goal_exists` and `invalid_transition`.
 
 ## Testing
 

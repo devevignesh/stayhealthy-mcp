@@ -14,7 +14,7 @@ StayHealthy does not summarize, rewrite or rate advice, and it makes no LLM call
 
 | Term | Meaning |
 |---|---|
-| Source | Something the user added: a file, or an X account through [x-source](SPEC-x-source.md) |
+| Source | Something the user added: a file |
 | Document | One piece of original text, such as a file, a JSON entry or a post |
 | Advice item | One or more documents that belong together, such as a thread. It is the unit of search, citation and goals, and has an `advice_id`. |
 

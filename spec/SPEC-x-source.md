@@ -1,6 +1,6 @@
 # Spec: x-source — V1
 
-Status: approved 2026-12-24. Not built. Replaces the X import section of the earlier advice-kb spec.
+Status: deferred 2026-12-25. Not part of V1 and not built. Users add any source as a file instead. Replaces the X import section of the earlier advice-kb spec.
 
 Shared stack, commands, structure, style, testing and boundaries are in [capability-map.md](capability-map.md).
 
@@ -43,6 +43,13 @@ Let users add public X accounts of their choice as advice sources. This module i
 - Edited text is updated. A post is deleted only when X says that post is unavailable, never because of an outage, a rate limit or an incomplete reply.
 - If an item loses a post, the rest stays searchable and results say it is incomplete.
 - `source list` shows when each account was last re-checked and warns after 30 days. The 30 days is a StayHealthy default, not an X rule.
+
+## Risks
+
+| Risk | Handling |
+|---|---|
+| X's terms do not address passing posts to an AI client, and they restrict modifying or redistributing posts ([policy](https://docs.x.com/developer-terms/policy), [agreement](https://docs.x.com/developer-terms/agreement)) | X is optional and each user brings their own app. The repository holds no posts, and text stays unmodified and linked. AI access is off by default, and `source add x` states this uncertainty. It remains unresolved: ask X before promoting this feature publicly. |
+| X forbids storing health information inferred about X users ([restricted uses](https://docs.x.com/developer-terms/restricted-use-cases)), and influencers often post about their own health | Clinical and age matches are not stored and describe the text, not the author. |
 
 ## Testing
 

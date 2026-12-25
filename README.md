@@ -7,7 +7,7 @@ Lets Claude, or another AI client on your Mac, read two things you choose to sha
 - **Advice you trust**, from files you add. Answers quote the original text and name its source.
 - **Your Fitbit data**: steps, active minutes and sleep.
 
-Each works without the other. StayHealthy is a local MCP server for one person. Importing from X and walking goals are planned but not built yet.
+Each works without the other. StayHealthy is a local MCP server for one person. Walking goals, which combine the two, are planned but not built yet.
 
 Everything is stored in `~/.stayhealthy` on your Mac, and sign-in tokens stay in the macOS Keychain. An AI client gets nothing until you allow it. What it then reads goes to that AI provider.
 
