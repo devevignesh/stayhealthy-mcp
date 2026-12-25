@@ -44,6 +44,7 @@ describe("disconnect google", () => {
     expect(calls).toEqual([false]);
     expect(out).toMatch(/deleted from this Mac/);
     expect(out).toContain(LINK);
+    expect(out).toContain("walking goals are kept");
   });
 
   it("succeeds when already disconnected", async () => {

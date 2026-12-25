@@ -6,6 +6,7 @@ import {
   SOURCE_ACCESS,
   type SourceSummary,
 } from "../advice-kb/index.js";
+import type { GoalEngine } from "../goal-engine/index.js";
 import type { CliIo } from "./io.js";
 import { printableLine } from "./printable.js";
 
@@ -19,12 +20,19 @@ const USAGE = `Usage: npm run cli -- source <command>
   ai-access <name> on|off
   remove <name>`;
 
-/** Relative paths start at the given folder. */
 export async function runSource(
   args: readonly string[],
   io: CliIo,
-  advice: AdviceBase,
-  folder: string,
+  {
+    advice,
+    goals,
+    folder,
+  }: {
+    advice: AdviceBase;
+    goals: Pick<GoalEngine, "goalsQuoting">;
+    /** Relative paths start here. */
+    folder: string;
+  },
 ): Promise<number> {
   const [command, ...rest] = args;
   if (command === "add") return add(rest, io, advice, folder);
@@ -33,7 +41,7 @@ export async function runSource(
   if (name !== undefined && rest.length === 1) {
     if (command === "disable") return setEnabled(name, false, io, advice);
     if (command === "enable") return setEnabled(name, true, io, advice);
-    if (command === "remove") return remove(name, io, advice);
+    if (command === "remove") return remove(name, io, advice, goals);
   }
   if (command === "ai-access" && name !== undefined && rest.length === 2) {
     if (state === "on") return allowAi(name, io, advice);
@@ -203,6 +211,7 @@ async function remove(
   name: string,
   io: CliIo,
   advice: AdviceBase,
+  goals: Pick<GoalEngine, "goalsQuoting">,
 ): Promise<number> {
   if (!io.interactive) {
     io.err("Removing a source needs an interactive terminal.");
@@ -213,6 +222,13 @@ async function remove(
   io.out(
     `This permanently deletes "${printableLine(source.value.name)}" and its ${items(source.value.items)} from StayHealthy. Your own file is not touched.`,
   );
+  const quoting = goals.goalsQuoting(source.value.name);
+  if (quoting.length > 0) {
+    const list = quoting.map(({ goalId, status }) => `${goalId} (${status})`);
+    io.out(
+      `These goals quote it: ${list.join(", ")}. Their quotes are deleted too. An active goal continues, but a proposal can no longer be approved.`,
+    );
+  }
   if ((await io.ask("\nType remove to continue: ")).trim() !== "remove") {
     io.err("Nothing changed.");
     return 1;

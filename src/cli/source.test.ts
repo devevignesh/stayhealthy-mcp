@@ -1,13 +1,16 @@
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setUpAdvice } from "../../tests/support/advice.js";
+import type { Goal } from "../goal-engine/index.js";
 import type { CliIo } from "./io.js";
 import { runSource } from "./source.js";
 
 const t = setUpAdvice();
 
 let terminal: { interactive: boolean; answer: string };
+let quoting: Pick<Goal, "goalId" | "status">[];
 beforeEach(() => {
+  quoting = [];
   terminal = { interactive: false, answer: "" };
 });
 
@@ -23,7 +26,13 @@ async function run(...args: string[]) {
     out: (text) => out.push(text),
     err: (text) => err.push(text),
   };
-  const code = await runSource(args, io, t.advice, t.folder);
+  const code = await runSource(args, io, {
+    advice: t.advice,
+    goals: {
+      goalsQuoting: (source) => (source === "A" ? (quoting as Goal[]) : []),
+    },
+    folder: t.folder,
+  });
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 
@@ -131,6 +140,19 @@ describe("source disable, enable and remove", () => {
     terminal = given;
     expect((await run("remove", "A")).code).toBe(1);
     expect(t.advice.listSources("cli")).toHaveLength(1);
+  });
+
+  it("lists goals that quote the source before asking", async () => {
+    t.save("A", { text: "Walk." });
+    terminal = { interactive: true, answer: "" };
+    expect((await run("remove", "A")).out).not.toContain("goals quote");
+    quoting = [
+      { goalId: "3", status: "proposed" },
+      { goalId: "2", status: "active" },
+    ];
+    const { out } = await run("remove", "A");
+    expect(out).toContain("3 (proposed), 2 (active)");
+    expect(out.indexOf("2 (active)")).toBeLessThan(out.indexOf("Type remove"));
   });
 
   it("explains an unknown name before asking", async () => {

@@ -1,10 +1,10 @@
-import { openAdviceBase } from "../advice-kb/index.js";
+import { type AdviceBase, openAdviceBase } from "../advice-kb/index.js";
 import {
   type AppDatabase,
   dataDirectory,
   openDatabase,
 } from "../db/connection.js";
-import { saveProfile } from "../goal-engine/index.js";
+import { openGoalEngine, saveProfile } from "../goal-engine/index.js";
 import {
   createConsentLog,
   createTokenStore,
@@ -19,6 +19,7 @@ import { runConsent } from "./consent.js";
 import { runData } from "./data.js";
 import { runDevices } from "./devices.js";
 import { runDisconnect } from "./disconnect.js";
+import { runGoals } from "./goals.js";
 import { askOn, type CliIo } from "./io.js";
 import { runMcp } from "./mcp.js";
 import { runProfile } from "./profile.js";
@@ -41,6 +42,9 @@ Commands:
   advice search [words]            Search your advice sources
   advice hide|unhide <advice-id>   Leave one item out of search, or bring it back
   profile set                      Save the answers walking goals need
+  goals list                       List walking goals and proposals
+  goals review [goal-id]           Check a proposal, then approve or reject it
+  goals cancel                     End the active goal
   disconnect google [--revoke]     Remove the sign-in and synced health data
   data delete-all                  Delete everything StayHealthy stored on this Mac
   mcp config                       Print the Claude Desktop configuration
@@ -58,6 +62,14 @@ async function withDatabase(
     db.$client.close();
   }
 }
+
+const openGoals = (db: AppDatabase, advice: AdviceBase) =>
+  openGoalEngine({
+    db,
+    advice,
+    connector: openHealthConnector(db, process.env),
+    now: () => new Date(),
+  });
 
 /** npm runs commands in the project folder and keeps the user's folder here. */
 const startFolder = (env: NodeJS.ProcessEnv) => env.INIT_CWD ?? process.cwd();
@@ -100,14 +112,14 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
     );
   }
   if (command === "source") {
-    return withDatabase((db) =>
-      runSource(
-        args,
-        io,
-        openAdviceBase(db, () => new Date()),
-        startFolder(process.env),
-      ),
-    );
+    return withDatabase((db) => {
+      const advice = openAdviceBase(db, () => new Date());
+      return runSource(args, io, {
+        advice,
+        goals: openGoals(db, advice),
+        folder: startFolder(process.env),
+      });
+    });
   }
   if (command === "advice") {
     return withDatabase((db) =>
@@ -123,6 +135,12 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
     return withDatabase((db) =>
       runProfile(args, io, (profile) => saveProfile(db, profile, now), now),
     );
+  }
+  if (command === "goals") {
+    return withDatabase((db) => {
+      const advice = openAdviceBase(db, () => new Date());
+      return runGoals(args, io, openGoals(db, advice));
+    });
   }
   if (command === "data") {
     return runData(args, io, {
