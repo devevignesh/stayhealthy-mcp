@@ -4,6 +4,7 @@ import {
   dataDirectory,
   openDatabase,
 } from "../db/connection.js";
+import { saveProfile } from "../goal-engine/index.js";
 import {
   createConsentLog,
   createTokenStore,
@@ -20,6 +21,7 @@ import { runDevices } from "./devices.js";
 import { runDisconnect } from "./disconnect.js";
 import { askOn, type CliIo } from "./io.js";
 import { runMcp } from "./mcp.js";
+import { runProfile } from "./profile.js";
 import { runSource } from "./source.js";
 import { runSync } from "./sync.js";
 
@@ -38,6 +40,7 @@ Commands:
   source remove <name>             Delete a source and all its text
   advice search [words]            Search your advice sources
   advice hide|unhide <advice-id>   Leave one item out of search, or bring it back
+  profile set                      Save the answers walking goals need
   disconnect google [--revoke]     Remove the sign-in and synced health data
   data delete-all                  Delete everything StayHealthy stored on this Mac
   mcp config                       Print the Claude Desktop configuration
@@ -113,6 +116,12 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
         io,
         openAdviceBase(db, () => new Date()),
       ),
+    );
+  }
+  if (command === "profile") {
+    const now = new Date();
+    return withDatabase((db) =>
+      runProfile(args, io, (profile) => saveProfile(db, profile, now), now),
     );
   }
   if (command === "data") {

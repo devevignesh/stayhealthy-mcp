@@ -2,7 +2,7 @@
 
 Details: [plan.md](plan.md)
 
-- [ ] **T27** Tables and profile
+- [x] **T27** Tables and profile
 - [ ] **T28** Goal rules
 - [ ] **T29** Proposals and lifecycle
 - [ ] **T30** Goal commands

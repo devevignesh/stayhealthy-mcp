@@ -172,11 +172,11 @@ describe("data delete-all", () => {
   it("empties linked tables a later module may add", async () => {
     const server = openDatabase(directory);
     server.$client.exec(
-      "CREATE TABLE goals (id INTEGER PRIMARY KEY); CREATE TABLE progress (goal REFERENCES goals(id)); INSERT INTO goals VALUES (1); INSERT INTO progress VALUES (1)",
+      "CREATE TABLE parents (id INTEGER PRIMARY KEY); CREATE TABLE progress (goal REFERENCES parents(id)); INSERT INTO parents VALUES (1); INSERT INTO progress VALUES (1)",
     );
 
     expect((await run()).code).toBe(0);
-    for (const table of ["goals", "progress"]) {
+    for (const table of ["parents", "progress"]) {
       expect(server.$client.prepare(`SELECT * FROM ${table}`).all()).toEqual(
         [],
       );

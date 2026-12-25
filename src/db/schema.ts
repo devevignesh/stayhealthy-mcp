@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  index,
   integer,
   primaryKey,
   sqliteTable,
@@ -111,6 +113,74 @@ export const documentLabels = sqliteTable(
     topic: text("topic").notNull(),
   },
   (table) => [primaryKey({ columns: [table.groupId, table.topic] })],
+);
+
+/** At most one row, because StayHealthy is for one person. */
+export const profile = sqliteTable("profile", {
+  id: integer("id").primaryKey(),
+  birthYear: integer("birth_year").notNull(),
+  sex: text("sex", { enum: ["female", "male", "other"] }),
+  /** Null means the safety question was not answered. */
+  needsClinicianAdvice: integer("needs_clinician_advice", { mode: "boolean" }),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/** Goals and proposals. Only the status and dates ever change. */
+export const goals = sqliteTable(
+  "goals",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    status: text("status", {
+      enum: [
+        "proposed",
+        "active",
+        "completed",
+        "cancelled",
+        "rejected",
+        "expired",
+      ],
+    }).notNull(),
+    /** The daily steps the advice names. */
+    adviceTarget: integer("advice_target").notNull(),
+    baselineSteps: integer("baseline_steps").notNull(),
+    baselineDays: integer("baseline_days").notNull(),
+    weeklyTargets: text("weekly_targets", { mode: "json" })
+      .$type<number[]>()
+      .notNull(),
+    warnings: text("warnings", { mode: "json" }).$type<string[]>().notNull(),
+    proposedAt: text("proposed_at").notNull(),
+    /** Local days. Empty until the goal is approved. */
+    startDate: text("start_date"),
+    endDate: text("end_date"),
+    /** The local day the goal was cancelled. */
+    cancelledOn: text("cancelled_on"),
+  },
+  (table) => [
+    uniqueIndex("goals_one_active")
+      .on(table.status)
+      .where(sql`${table.status} = 'active'`),
+  ],
+);
+
+/** What a goal quotes. SQLite deletes it together with the advice item. */
+export const goalAdvice = sqliteTable(
+  "goal_advice",
+  {
+    goalId: integer("goal_id")
+      .primaryKey()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    adviceId: integer("advice_id")
+      .notNull()
+      .references(() => documentGroups.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    targetQuote: text("target_quote").notNull(),
+    ageMin: integer("age_min"),
+    ageMax: integer("age_max"),
+    ageQuote: text("age_quote"),
+    /** Shows whether the item changed since the proposal. */
+    fingerprint: text("fingerprint").notNull(),
+  },
+  (table) => [index("goal_advice_item").on(table.adviceId)],
 );
 
 // The search index, documents_fts, is created in its migration. Drizzle cannot

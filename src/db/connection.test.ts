@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PROJECT_ROOT } from "../shared/project.js";
 import { SetupError } from "../shared/setup-error.js";
 import { dataDirectory, eraseDeleted, openDatabase } from "./connection.js";
-import { consentEvents, dailyData } from "./schema.js";
+import { consentEvents, dailyData, goals, sources } from "./schema.js";
 
 const mode = (path: string) => statSync(path).mode & 0o777;
 
@@ -81,20 +81,23 @@ describe("openDatabase", () => {
   });
 });
 
-it("keeps consent and health rows when it adds the advice tables", () => {
-  // The first two migrations are what an existing user already has.
-  const source = join(PROJECT_ROOT, "src/db/migrations");
+/** A database as it was after the first few migrations. */
+function databaseAtMigration(data: string, count: number) {
   const old = join(root, "old-migrations");
-  cpSync(source, old, { recursive: true });
+  cpSync(join(PROJECT_ROOT, "src/db/migrations"), old, { recursive: true });
   const journalFile = join(old, "meta/_journal.json");
   const journal = JSON.parse(readFileSync(journalFile, "utf8"));
-  journal.entries = journal.entries.slice(0, 2);
+  journal.entries = journal.entries.slice(0, count);
   writeFileSync(journalFile, JSON.stringify(journal));
-
-  const data = join(root, "data");
   mkdirSync(data, { mode: 0o700 });
-  const before = new Database(join(data, "stayhealthy.db"));
-  migrate(drizzle(before), { migrationsFolder: old });
+  const db = new Database(join(data, "stayhealthy.db"));
+  migrate(drizzle(db), { migrationsFolder: old });
+  return db;
+}
+
+it("keeps consent and health rows when it adds the advice tables", () => {
+  const data = join(root, "data");
+  const before = databaseAtMigration(data, 2);
   before.exec(
     "INSERT INTO consent_events VALUES (1, 'ai', 'granted', '1', '2026-12-24'); INSERT INTO daily_data VALUES ('steps', '2026-12-24', 'recorded', '1', 1, '2026-12-24')",
   );
@@ -106,6 +109,20 @@ it("keeps consent and health rows when it adds the advice tables", () => {
   expect(
     db.$client.prepare("SELECT count(*) AS n FROM documents_fts").get(),
   ).toEqual({ n: 0 });
+  db.$client.close();
+});
+
+it("keeps advice when it adds the goal tables", () => {
+  const data = join(root, "data");
+  const before = databaseAtMigration(data, 3);
+  before.exec(
+    "INSERT INTO sources (id, name, type, location, added_at, synced_at) VALUES (1, 'mine', 'file', '/none', '2026-12-24', '2026-12-24')",
+  );
+  before.close();
+
+  const db = openDatabase(data);
+  expect(db.select().from(sources).all()).toHaveLength(1);
+  expect(db.select().from(goals).all()).toEqual([]);
   db.$client.close();
 });
 
