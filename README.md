@@ -25,7 +25,7 @@ You can ask things like:
 
 StayHealthy is an MCP server. MCP is a standard way for AI apps to use other programs. Claude starts StayHealthy when it opens, and asks it for data when your question needs it.
 
-You set things up by typing commands in the Terminal app. Claude can read what you allow, but it cannot change your permissions, add sources or approve a goal.
+You set things up by typing commands in the Terminal app. Through StayHealthy, Claude can read what you allow, but it cannot change your permissions, add sources or approve a goal.
 
 ### Your privacy
 
@@ -38,7 +38,7 @@ You set things up by typing commands in the Terminal app. Claude can read what y
 
 - A Mac. Windows and Linux are not supported.
 - [Node.js](https://nodejs.org/en/download) 24.2 or later. To check, run `node --version` in Terminal.
-- [Claude Desktop](https://claude.ai/download), or another AI app that supports local MCP servers.
+- [Claude Desktop](https://claude.ai/download), Claude Code, or another AI app that supports local MCP servers.
 - For health data only: a Fitbit or other wearable that syncs to the Google Health app, and a personal Google account. Work and school accounts do not work.
 
 ## Quick start
@@ -55,7 +55,7 @@ This connects your health data and Claude. For advice files only, use the steps 
    npm run setup
    ```
 
-`npm run setup` guides you through the rest:
+`npm run setup` guides you through the rest. When it asks a question, type the full word `yes` to agree. If your Mac asks whether Terminal may open your Downloads folder, allow it, so that setup can find the Google file.
 
 - **Google.** It opens a Google page where you create your own free access key (an "OAuth client"), and finds the file you download. It then opens a page to turn on the Google Health API, signs you in and fetches your last 30 days.
 - **Permission.** It asks whether AI apps may read your health summaries.
@@ -242,7 +242,12 @@ Only `id` and `documents` are required. Keep each `id` the same when you edit th
 - `disconnect google` also removes the OAuth client, so to connect again, run `npm run setup`. AI access to health data stays on until you revoke it, and your advice sources, profile and goals are kept, including the average steps each goal started from.
 - Deleting a source also deletes its quotes from your goals. An active goal continues.
 - `--revoke` may sign out other apps that use the same Google Cloud project. Without it, you can remove the permission at [Google's connections page](https://myaccount.google.com/connections).
-- Quit Claude before `data delete-all`, and remove StayHealthy from its configuration. Otherwise the server creates an empty folder when it next starts.
+- Before `data delete-all`, [remove StayHealthy from Claude](#remove-stayhealthy-from-claude) and quit Claude. Otherwise the server creates an empty folder when it next starts.
+
+### Remove StayHealthy from Claude
+
+- **Claude Desktop:** open the **Claude** menu, then **Settings > Developer > Edit Config**. In `claude_desktop_config.json`, delete the `"stayhealthy": { ... }` part, save, then quit Claude with Command-Q and open it again.
+- **Claude Code:** run `claude mcp remove stayhealthy --scope user`.
 
 ## Reading the results
 
@@ -257,9 +262,12 @@ Only `id` and `documents` are required. Keep each `id` the same when you edit th
 |---|---|
 | `command not found: npm` | Install [Node.js](https://nodejs.org/en/download), then open a new Terminal window. |
 | `Missing script` or `Could not read package.json` | You are in another folder. Use `cd` to go to the `stayhealthy` folder. |
-| Claude does not list StayHealthy | Run `npm run build`, check the settings file for a missing comma or bracket, then quit Claude with Command-Q and reopen it. Its logs are in `~/Library/Logs/Claude`. |
+| Claude does not list StayHealthy | Run `npm run build`, then `npm run cli -- mcp install`. Quit Claude Desktop with Command-Q and reopen it, or start a new Claude Code session. Claude Desktop's logs are in `~/Library/Logs/Claude`. |
 | StayHealthy stops working after you move its folder or update Node.js | Run `npm ci`, `npm run build` and `npm run cli -- mcp install` in the folder. The settings contain the full path to both. |
 | Claude says it needs your consent, or finds no advice | Run `npm run cli -- consent ai grant` for health data, or `npm run cli -- source ai-access <name> on` for a source. |
+| Setup cannot read Downloads, or does not find the Google file | Run `npm run setup -- --client-file <path>` with the file's location. |
+| Setup says Claude's settings file is not valid | Fix the missing comma or bracket in `claude_desktop_config.json`, then run `npm run cli -- mcp install`. Setup does not change a file it cannot read. |
+| The Google sign-in has expired | Run `npm run cli -- auth google`. |
 | The account is not linked to Google Health | Open the Google Health app, sign in with the same Google account, then sign in here again. |
 | Google Health refused the request | Check that the Google Health API is enabled in the project you created. After you enable it, wait a few minutes and run `npm run setup` again. |
 | Google says access is blocked | Sign in with the same Google account that created the client. If you created it by hand, add your address as a test user on the Audience page. |
