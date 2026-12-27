@@ -14,7 +14,7 @@ import {
 import { keychain } from "../shared/secrets.js";
 import { SetupError } from "../shared/setup-error.js";
 import { runAdvice } from "./advice.js";
-import { runAuth } from "./auth.js";
+import { authDefaults, openInBrowser, runAuth } from "./auth.js";
 import { runConsent } from "./consent.js";
 import { runData } from "./data.js";
 import { runDevices } from "./devices.js";
@@ -23,12 +23,14 @@ import { runGoals } from "./goals.js";
 import { askOn, type CliIo } from "./io.js";
 import { runMcp } from "./mcp.js";
 import { runProfile } from "./profile.js";
+import { runSetup, setupDefaults } from "./setup.js";
 import { runSource } from "./source.js";
 import { runSync } from "./sync.js";
 
 const USAGE = `Usage: npm run cli -- <command>
 
 Commands:
+  setup [--client-file <path>]     Connect Google Health and Claude, step by step
   auth google                      Sign in to Google Health
   consent ai grant|revoke|status   Control whether an AI client can read your data
   devices                          List paired devices and their last sync
@@ -47,7 +49,8 @@ Commands:
   goals cancel                     End the active goal
   disconnect google [--revoke]     Remove the sign-in and synced health data
   data delete-all                  Delete everything StayHealthy stored on this Mac
-  mcp config                       Print the Claude Desktop configuration
+  mcp install                      Add StayHealthy to Claude Desktop and Claude Code
+  mcp config                       Print the settings for another AI app
 
 Options:
   -h, --help                       Show this help`;
@@ -90,6 +93,30 @@ async function dispatch(argv: readonly string[], io: CliIo): Promise<number> {
   if (command === "--help" || command === "-h") {
     io.out(USAGE);
     return 0;
+  }
+  if (command === "setup") {
+    return withDatabase((db) => {
+      const auth = authDefaults();
+      return runSetup(args, io, {
+        ...setupDefaults,
+        connector: openHealthConnector(db, process.env),
+        savedClient: () => auth.store.clientForSignIn(),
+        openBrowser: openInBrowser,
+        signIn: (client) =>
+          runAuth(["google"], io, {
+            ...auth,
+            store: { ...auth.store, clientForSignIn: async () => client },
+          }),
+        grantConsent: () =>
+          runConsent(
+            ["ai", "grant"],
+            io,
+            createConsentLog(db, () => new Date()),
+          ),
+        installMcp: () => runMcp(["install"], io, process.env),
+        folder: startFolder(process.env),
+      });
+    });
   }
   if (command === "auth") return runAuth(args, io);
   if (command === "consent") {

@@ -41,7 +41,7 @@ export async function runDisconnect(
     "Your profile and walking goals are kept, including the average steps each goal started from. To delete everything: npm run cli -- data delete-all",
   );
   io.out(
-    "The OAuth client was stored with the sign-in. To sign in again, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET first.",
+    "The OAuth client was stored with the sign-in. To connect again, run: npm run setup",
   );
   if (revocation === "done") io.out("Google access is revoked.");
   if (revocation === "not_requested") {

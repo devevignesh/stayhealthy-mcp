@@ -179,7 +179,7 @@ describe("get_device_status", () => {
     expect(result.structuredContent).toEqual({
       code: "not_connected",
       message: "StayHealthy is not connected to Google Health.",
-      next_step: expect.stringMatching(/auth google$/),
+      next_step: expect.stringMatching(/setup$/),
     });
     expect(logs[0]?.result).toBe("not_connected");
   });

@@ -11,12 +11,13 @@ Let the user connect a Google Health account, then give other modules reliable d
 ### Sign-in
 
 - `cli auth google` opens the browser and completes OAuth with PKCE and a loopback redirect, using a "Desktop app" client.
+- `npm run setup` guides a first-time user. It opens Google's personal-mode page, reads the client file that arrives in Downloads (only files named `client_secret*.json`), opens the page to enable the API, then runs sign-in, a 30-day sync, AI consent and `cli mcp install`. Consent texts and typed `yes` answers are the same as in the separate commands. Finished Google and consent steps are skipped on a repeat run.
 - It requests only these scopes, each prefixed `https://www.googleapis.com/auth/googlehealth.`:
   - `activity_and_fitness.readonly`: steps and active minutes
   - `sleep.readonly`: sleep
   - `settings.readonly`: paired devices
 - If the user declines a scope, the matching feature returns `scope_missing`. Other features still work.
-- Tokens are stored in the macOS Keychain. The client ID and secret come from environment variables or the Keychain.
+- Tokens are stored in the macOS Keychain. The client ID and secret come from the downloaded client file, environment variables or the Keychain.
 - An expired or revoked refresh token returns `reauth_required`.
 
 ### Consent
@@ -95,10 +96,10 @@ type HealthError =
 
 ## Success Criteria
 
-- [ ] Sign-in works with a personal Google account and lists the Fitbit Air.
+- [x] Sign-in works with a personal Google account and lists the Fitbit Air.
 - [ ] Yesterday's steps equal the Google Health app's value for the same wearable source.
 - [ ] After a short walk and a sync, today's step count increases.
-- [ ] A 30-day request returns exactly 30 dated entries, each with a status.
+- [x] A 30-day request returns exactly 30 dated entries, each with a status.
 - [ ] A day with the device off is `not_worn` once a later sync completes.
 - [ ] A 30-day active-minutes request is split into ranges of 14 days or less.
 - [ ] No token appears in the database, logs or error messages.
@@ -106,5 +107,6 @@ type HealthError =
 
 ## Open Questions
 
+- Resolved 2026-12-27: Google's personal mode ([docs](https://support.google.com/cloud/answer/15544987)) accepts the three Google Health scopes with a Desktop app client, and shows no unverified-app warning. Google documents no 7-day expiry for it. Confirm that the sign-in still works after 7 days.
 - Resolved: other apps can share the same Google Cloud project, and revoking may sign them out. `disconnect google` is therefore local only unless `--revoke` is given.
-- Google's Health setup guide uses a "Web Server" client, while its general OAuth guide recommends "Desktop app" for local tools. Confirm that Desktop works with Health scopes as the first task. The fallback is a Web client with a `localhost` redirect.
+- Resolved 2026-12-27: a "Desktop app" client works with the Health scopes.

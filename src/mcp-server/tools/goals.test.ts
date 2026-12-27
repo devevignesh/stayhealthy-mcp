@@ -128,7 +128,7 @@ describe("assess_walking", () => {
     t.healthError = "not_connected";
     expect((await call("assess_walking")).structuredContent).toMatchObject({
       code: "not_connected",
-      next_step: expect.stringContaining("auth google"),
+      next_step: expect.stringContaining("run cli -- setup"),
     });
   });
 });

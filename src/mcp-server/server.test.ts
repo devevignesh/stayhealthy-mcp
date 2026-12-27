@@ -95,7 +95,7 @@ describe("get_connection_status", () => {
     it("offers a tracker or a source when nothing is set up", async () => {
       const { call } = await connect(async () => none);
       const next = JSON.stringify((await call()).structuredContent);
-      expect(next).toContain("auth google");
+      expect(next).toContain("run cli -- setup");
       expect(next).toContain("source add file <path>");
     });
 
@@ -119,7 +119,7 @@ describe("get_connection_status", () => {
       const { call } = await connect(async () => none, sources);
       const next = JSON.stringify((await call()).structuredContent);
       expect(next).toContain("source ai-access <name> on");
-      expect(next).not.toContain("auth google");
+      expect(next).not.toContain("run cli -- setup");
     });
   });
 

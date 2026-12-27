@@ -41,7 +41,29 @@ You set things up by typing commands in the Terminal app. Claude can read what y
 - [Claude Desktop](https://claude.ai/download), or another AI app that supports local MCP servers.
 - For health data only: a Fitbit or other wearable that syncs to the Google Health app, and a personal Google account. Work and school accounts do not work.
 
-Advice files take a few minutes to set up. Health data takes longer, because you have to register for access with Google.
+## Quick start
+
+This connects your health data and Claude. For advice files only, use the steps from [1. Install](#1-install) instead.
+
+1. On your phone, open the Google Health app, sign in with your personal Google account, and check that it shows your data.
+2. Open Terminal and run these lines one at a time:
+
+   ```sh
+   git clone https://github.com/devevignesh/stayhealthy.git
+   cd stayhealthy
+   npm ci
+   npm run setup
+   ```
+
+`npm run setup` guides you through the rest:
+
+- **Google.** It opens a Google page where you create your own free access key (an "OAuth client"), and finds the file you download. It then opens a page to turn on the Google Health API, signs you in and fetches your last 30 days.
+- **Permission.** It asks whether AI apps may read your health summaries.
+- **Claude.** It adds StayHealthy to Claude Desktop and Claude Code, whichever you have. It asks first, and keeps your other settings.
+
+If you stop partway, run `npm run setup` again. It skips the Google sign-in and permission if they are done. Setup leaves the downloaded `client_secret...json` file in Downloads. You can delete it after you sign in, because the details are then in the Keychain.
+
+Why the Google page? Google requires a registered app to read health data. StayHealthy has no shared registration, so you make a private one that only your account can use.
 
 ## 1. Install
 
@@ -94,76 +116,50 @@ For many pieces of advice at once, see [More about advice files](#more-about-adv
 
 ## 3. Connect your health data
 
-Google requires an app to be registered before it can read health data. StayHealthy does not share one registration between everyone, so you create your own. You do this once.
+Run the guided setup. It also does step 4.
 
-### Prepare your Google account
+```sh
+npm run setup
+```
 
-1. Open the Google Health app on your phone, sign in with your personal Google account, and check that it shows your data.
-2. In a browser, open the [Google Cloud console](https://console.cloud.google.com/projectcreate) with the same account and create a project. Any name works, such as `my-stayhealthy`. Keep this project selected at the top of the page for the next steps.
-3. Open the [Google Health API page](https://console.cloud.google.com/apis/library/health.googleapis.com) and click **Enable**.
-4. Open [Google Auth Platform](https://console.cloud.google.com/auth/branding). If asked to get started, enter an app name and your email address, and choose **External** as the audience.
-5. Open [Audience](https://console.cloud.google.com/auth/audience). Check that the publishing status is **Testing**. Under **Test users**, add your own Google address and save.
-6. Open [Data Access](https://console.cloud.google.com/auth/scopes) and click **Add or remove scopes**. Search for "Google Health API", select these three, click **Update**, then **Save**:
+If you saved the Google file somewhere other than Downloads, or want to change to another client, give its path:
+
+```sh
+npm run setup -- --client-file ~/Desktop/client_secret.json
+```
+
+### If the Google page does not work for you
+
+Setup uses Google's [personal mode](https://support.google.com/cloud/answer/15544987), which needs no app review and no weekly sign-in. If it is not available to you, create the client by hand:
+
+1. Create a project in the [Google Cloud console](https://console.cloud.google.com/projectcreate) and keep it selected at the top of the page.
+2. Enable the [Google Health API](https://console.cloud.google.com/apis/library/health.googleapis.com).
+3. Open [Google Auth Platform](https://console.cloud.google.com/auth/branding). If asked to get started, enter an app name and your email address, and choose **External** as the audience.
+4. Open [Audience](https://console.cloud.google.com/auth/audience). Check that the publishing status is **Testing**, and add your own Google address under **Test users**.
+5. Open [Data Access](https://console.cloud.google.com/auth/scopes) and click **Add or remove scopes**. Search for "Google Health API", select these three, click **Update**, then **Save**:
    - `.../auth/googlehealth.activity_and_fitness.readonly`
    - `.../auth/googlehealth.sleep.readonly`
    - `.../auth/googlehealth.settings.readonly`
-7. Open [Clients](https://console.cloud.google.com/auth/clients), click **Create client**, choose **Desktop app** and create it. Copy the client ID and the client secret now, because Google shows the full secret only once.
+6. Open [Clients](https://console.cloud.google.com/auth/clients), click **Create client**, choose **Desktop app** and create it. Download the JSON now, because Google shows the full secret only once.
+7. Run `npm run setup -- --client-file <path>` with that file. Google may warn that it has not verified the app, which is expected because the app is your own.
 
-Google sometimes renames these pages. Its [setup guide](https://developers.google.com/health/setup) has the current names. That guide describes a web app, but StayHealthy needs a **Desktop app** client.
-
-### Sign in
-
-1. Give StayHealthy the client ID. Replace the text inside the quotes:
-
-   ```sh
-   export GOOGLE_CLIENT_ID="paste-your-client-id-here"
-   ```
-
-2. Run this line, paste the client secret and press Return. Nothing appears as you paste.
-
-   ```sh
-   read -rs GOOGLE_CLIENT_SECRET && export GOOGLE_CLIENT_SECRET
-   ```
-
-3. In the same window, sign in. Your browser opens. Google may warn that it has not verified the app, which is expected because the app is your own. Continue, and tick all the boxes.
-
-   ```sh
-   npm run cli -- auth google
-   ```
-
-   StayHealthy saves the client ID and secret in the Keychain, so you do not need to enter them next time.
-
-4. Check that your data arrives:
-
-   ```sh
-   npm run cli -- devices
-   npm run cli -- sync
-   ```
-
-5. If you want AI apps to read your health summaries, allow it:
-
-   ```sh
-   npm run cli -- consent ai grant
-   ```
-
-### Sign in again each week
-
-Google ends the sign-in after 7 days while your app is in Testing. When Claude says the Google sign-in has expired, run `npm run cli -- auth google` again. Your data and choices are kept.
+With this method, Google ends the sign-in after 7 days. When Claude says it has expired, run `npm run cli -- auth google`. Your data and choices are kept.
 
 ## 4. Connect Claude
 
-1. Copy the settings Claude needs:
+If you ran `npm run setup`, this is done. For advice files only, run:
 
-   ```sh
-   npm run --silent cli -- mcp config | pbcopy
-   ```
+```sh
+npm run cli -- mcp install
+```
 
-2. In Claude Desktop, open the **Claude** menu at the top of the screen, then **Settings > Developer > Edit Config**. This shows a file called `claude_desktop_config.json`. Open it in a text editor.
-3. If the file is empty or contains only `{}`, replace everything with what you copied. If it already has settings, keep them and add only the `"stayhealthy": { ... }` part inside `"mcpServers"`, with a comma between entries.
-4. Save the file. Quit Claude completely with Command-Q, then open it again.
-5. Ask: "What do my sources say about walking?" or "How many steps did I average this month?" Claude may ask permission to use StayHealthy the first time.
+It asks before it changes each app. For Claude Desktop it also saves a copy of the old settings next to the file, ending in `.stayhealthy-backup`. Then quit Claude Desktop with Command-Q and open it again, or start a new Claude Code session.
 
-Other AI apps use a similar settings file. Run the command without `| pbcopy` to see the program and path they need.
+Ask: "What do my sources say about walking?" or "How many steps did I average this month?" Claude may ask permission to use StayHealthy the first time.
+
+Claude Code can also run commands on your Mac, so check any StayHealthy command it asks to run.
+
+For another AI app, `npm run cli -- mcp config` prints the program and path it needs.
 
 ## 5. Set a walking goal
 
@@ -243,7 +239,7 @@ Only `id` and `documents` are required. Keep each `id` the same when you edit th
 | Delete everything StayHealthy stored | `npm run cli -- data delete-all` |
 
 - Turning off AI access works at once, without restarting Claude. It cannot take back what Claude has already read.
-- `disconnect google` also removes the OAuth client, so provide it again at the next sign-in. AI access to health data stays on until you revoke it, and your advice sources, profile and goals are kept, including the average steps each goal started from.
+- `disconnect google` also removes the OAuth client, so to connect again, run `npm run setup`. AI access to health data stays on until you revoke it, and your advice sources, profile and goals are kept, including the average steps each goal started from.
 - Deleting a source also deletes its quotes from your goals. An active goal continues.
 - `--revoke` may sign out other apps that use the same Google Cloud project. Without it, you can remove the permission at [Google's connections page](https://myaccount.google.com/connections).
 - Quit Claude before `data delete-all`, and remove StayHealthy from its configuration. Otherwise the server creates an empty folder when it next starts.
@@ -262,12 +258,12 @@ Only `id` and `documents` are required. Keep each `id` the same when you edit th
 | `command not found: npm` | Install [Node.js](https://nodejs.org/en/download), then open a new Terminal window. |
 | `Missing script` or `Could not read package.json` | You are in another folder. Use `cd` to go to the `stayhealthy` folder. |
 | Claude does not list StayHealthy | Run `npm run build`, check the settings file for a missing comma or bracket, then quit Claude with Command-Q and reopen it. Its logs are in `~/Library/Logs/Claude`. |
-| StayHealthy stops working after you move its folder or update Node.js | Repeat steps 1 and 4 without the `git clone` line. The settings contain the full path to both. |
+| StayHealthy stops working after you move its folder or update Node.js | Run `npm ci`, `npm run build` and `npm run cli -- mcp install` in the folder. The settings contain the full path to both. |
 | Claude says it needs your consent, or finds no advice | Run `npm run cli -- consent ai grant` for health data, or `npm run cli -- source ai-access <name> on` for a source. |
 | The account is not linked to Google Health | Open the Google Health app, sign in with the same Google account, then sign in here again. |
-| Google Health refused the request | Check that the Google Health API is enabled in the project you created. |
-| Google says access is blocked | Add your Google address as a test user on the Audience page. |
-| Google rejected the OAuth client | Check the client ID and secret, and that its type is Desktop app. |
+| Google Health refused the request | Check that the Google Health API is enabled in the project you created. After you enable it, wait a few minutes and run `npm run setup` again. |
+| Google says access is blocked | Sign in with the same Google account that created the client. If you created it by hand, add your address as a test user on the Audience page. |
+| Google rejected the OAuth client | Create a new client with the type Desktop app, then run `npm run setup -- --client-file <path>` with its file. |
 | Today's steps are missing or low | Open the Google Health app so your wearable syncs, then run `npm run cli -- sync`. |
 
 For all commands, run `npm run cli -- --help`.

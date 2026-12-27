@@ -72,7 +72,7 @@ function nextStep(
     if (sources.readable > 0) return null;
     return sources.enabled > 0
       ? `Allow AI access to an advice source: ${cliCommand("source ai-access <name> on")}`
-      : `Do either or both. Sign in to Google Health: ${cliCommand("auth google")} Add an advice file: ${cliCommand("source add file <path>")}`;
+      : `Do either or both. Connect Google Health: ${cliCommand("setup")} Add an advice file: ${cliCommand("source add file <path>")}`;
   }
   if (!status.aiConsent) {
     return `Allow AI access to health summaries: ${cliCommand("consent ai grant")}`;

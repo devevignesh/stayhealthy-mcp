@@ -54,7 +54,7 @@ The tracker and advice sources are both optional. `next_step` in `get_connection
 
 | State | `next_step` |
 |---|---|
-| No tracker and no sources | Offers both: sign in to Google, or add a source |
+| No tracker and no sources | Offers both: `cli setup`, or add a source |
 | Sources only, at least one readable | None. The text mentions that a tracker is optional. |
 | Sources only, none readable | How to turn on AI access for a source |
 | Tracker connected | Consent or a missing permission, if needed. Missing sources are not a problem. |
@@ -72,7 +72,8 @@ The tracker and advice sources are both optional. `next_step` in `get_connection
 - The transport is stdio only, with no network listener.
 - Logs go to stderr. They hold tool name, duration and result code, never arguments or results.
 - The server starts without credentials, so `get_connection_status` can guide setup.
-- `cli mcp config` prints the Claude Desktop configuration with absolute paths. It does not edit the file.
+- `cli mcp config` prints the configuration with absolute paths. It does not edit any file.
+- `cli mcp install` adds the server to Claude Desktop and Claude Code after a typed `yes` for each. It keeps other settings, backs up the Claude Desktop file, and does not change a file it cannot parse.
 - The CLI and server can run together. SQLite uses WAL mode and a busy timeout.
 
 ## Testing

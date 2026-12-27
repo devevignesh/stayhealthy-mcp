@@ -33,9 +33,9 @@ export const signInMessages: Record<SignInError, string> = {
   account_not_linked:
     "This Google account is not linked to Google Health. Sign in to the Google Health app with it, then try again.",
   health_api_rejected:
-    "Google Health refused the request. Check that the Google Health API is enabled in your Google Cloud project.",
+    "Google Health refused the request. Check that the Google Health API is enabled in your Google Cloud project. After you enable it, wait a few minutes before you try again.",
   client_rejected:
-    "Google rejected the OAuth client. Check GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+    "Google rejected the OAuth client. Check that it still exists in your Google Cloud project. To use another one, run: npm run setup -- --client-file <path>",
   reauth_required: "Google did not accept the new sign-in. Try again.",
   unavailable: "Google could not be reached. Try again later.",
   invalid_response: "Google's reply was missing a token. Try again.",
@@ -50,11 +50,11 @@ export interface AuthDeps {
   ): Promise<Result<GoogleGrant, SignInError>>;
 }
 
-const openInBrowser = async (url: string) => {
+export const openInBrowser = async (url: string) => {
   await promisify(execFile)("/usr/bin/open", [url]);
 };
 
-const defaultDeps = (): AuthDeps => ({
+export const authDefaults = (): AuthDeps => ({
   store: createTokenStore(keychain, process.env),
   recordDisclosureAccepted() {
     const db = openDatabase(dataDirectory(process.env));
@@ -77,7 +77,7 @@ const defaultDeps = (): AuthDeps => ({
 export async function runAuth(
   args: readonly string[],
   io: CliIo,
-  deps: AuthDeps = defaultDeps(),
+  deps: AuthDeps = authDefaults(),
 ): Promise<number> {
   if (args.length !== 1 || args[0] !== "google") {
     io.err("Usage: npm run cli -- auth google");
@@ -94,7 +94,7 @@ async function signIn(io: CliIo, deps: AuthDeps): Promise<number> {
   const client = await deps.store.clientForSignIn();
   if (client === null) {
     io.err(
-      "No Google OAuth client found. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for the first sign-in.",
+      "No Google OAuth client found. For guided setup, run: npm run setup\nIf you already have a client, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET instead.",
     );
     return 1;
   }
@@ -120,7 +120,7 @@ async function signIn(io: CliIo, deps: AuthDeps): Promise<number> {
   );
   if (missing.length > 0) {
     io.out(
-      `Not granted: ${missing.map((s) => SCOPE_FEATURES[s]).join(", ")}. Run this command again to add them.`,
+      `Not granted: ${missing.map((s) => SCOPE_FEATURES[s]).join(", ")}. To add them, run: npm run cli -- auth google`,
     );
   }
   return 0;

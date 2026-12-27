@@ -14,7 +14,7 @@ export function explainHealthError(error: HealthError): Explanation {
     case "not_connected":
       return {
         message: "StayHealthy is not connected to Google Health.",
-        nextStep: signIn(),
+        nextStep: `Set it up: ${cliCommand("setup")}`,
       };
     case "reauth_required":
       return { message: "The Google sign-in has expired.", nextStep: signIn() };
