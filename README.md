@@ -49,8 +49,8 @@ This connects your health data and Claude. For advice files only, use the steps 
 2. Open Terminal and run these lines one at a time:
 
    ```sh
-   git clone https://github.com/devevignesh/stayhealthy.git
-   cd stayhealthy
+   git clone https://github.com/devevignesh/stayhealthy-mcp.git
+   cd stayhealthy-mcp
    npm ci
    npm run setup
    ```
@@ -70,15 +70,15 @@ Why the Google page? Google requires a registered app to read health data. StayH
 Open Terminal and run these lines one at a time:
 
 ```sh
-git clone https://github.com/devevignesh/stayhealthy.git
-cd stayhealthy
+git clone https://github.com/devevignesh/stayhealthy-mcp.git
+cd stayhealthy-mcp
 npm ci
 npm run build
 ```
 
 If your Mac offers to install developer tools, accept, then run the line again.
 
-Keep the `stayhealthy` folder where it is, because Claude will use it. Run every command in this guide from inside that folder. If you open a new Terminal window, go back to it with `cd` first.
+Keep the `stayhealthy-mcp` folder where it is, because Claude will use it. Run every command in this guide from inside that folder. If you open a new Terminal window, go back to it with `cd` first.
 
 Next, do step 2, step 3 or both, then step 4.
 
@@ -261,7 +261,7 @@ Only `id` and `documents` are required. Keep each `id` the same when you edit th
 | What you see | What to do |
 |---|---|
 | `command not found: npm` | Install [Node.js](https://nodejs.org/en/download), then open a new Terminal window. |
-| `Missing script` or `Could not read package.json` | You are in another folder. Use `cd` to go to the `stayhealthy` folder. |
+| `Missing script` or `Could not read package.json` | You are in another folder. Use `cd` to go to the `stayhealthy-mcp` folder. |
 | Claude does not list StayHealthy | Run `npm run build`, then `npm run cli -- mcp install`. Quit Claude Desktop with Command-Q and reopen it, or start a new Claude Code session. Claude Desktop's logs are in `~/Library/Logs/Claude`. |
 | StayHealthy stops working after you move its folder or update Node.js | Run `npm ci`, `npm run build` and `npm run cli -- mcp install` in the folder. The settings contain the full path to both. |
 | Claude says it needs your consent, or finds no advice | Run `npm run cli -- consent ai grant` for health data, or `npm run cli -- source ai-access <name> on` for a source. |
